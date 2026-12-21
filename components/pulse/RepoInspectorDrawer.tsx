@@ -112,12 +112,12 @@ function RepoInspectorDrawerInner({
         {/* Header */}
         <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-              Repository Inspector
-            </div>
             <h3 className="font-mono text-sm font-semibold text-[var(--ink)] truncate">
               {target.owner}/{target.repo}
             </h3>
+            <div className="text-[11px] text-[var(--ink-subtle)]">
+              Repository metadata & README
+            </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

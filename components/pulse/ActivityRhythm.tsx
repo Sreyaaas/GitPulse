@@ -13,19 +13,19 @@ export default function ActivityRhythm({
   const maxHour = Math.max(1, ...activity.hourCounts);
 
   return (
-    <section className="editorial-panel rounded-lg p-5 sm:p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-[var(--border)]">
+    <section className="spec-panel rounded-md p-5 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-3 border-b border-[var(--border)]">
         <div>
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-            Public Activity Cadence
+          <h2 className="text-sm font-semibold text-[var(--ink)]">
+            Public activity cadence
           </h2>
-          <p className="text-sm text-[var(--ink-muted)] mt-1">
-            Derived strictly from{" "}
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+            From{" "}
             <span className="font-mono text-[var(--ink)] font-medium">
               {activity.totalEventsAnalyzed}
             </span>{" "}
             recent public GitHub events
-            {activity.spanDays ? ` spanning ~${activity.spanDays}d` : ""}.
+            {activity.spanDays ? ` (~${activity.spanDays}d window)` : ""}.
           </p>
         </div>
 

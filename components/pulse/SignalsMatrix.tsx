@@ -12,68 +12,52 @@ export default function SignalsMatrix({
       ? Math.round((insights.authoredReposCount / totalSampled) * 100)
       : 100;
 
-  const lastActiveText =
-    insights.lastActiveDaysAgo === null
-      ? "Dormant"
-      : insights.lastActiveDaysAgo === 0
-      ? "Today"
-      : insights.lastActiveDaysAgo === 1
-      ? "Yesterday"
-      : `${insights.lastActiveDaysAgo}d ago`;
-
-  const metrics = [
+  const stats = [
     {
       label: "Original stars",
       value: formatCompactNumber(insights.authenticStars),
-      sub: `${formatCompactNumber(insights.totalForksReceived)} forks received`,
+      note: `${formatCompactNumber(insights.totalForksReceived)} forks`,
     },
     {
       label: "Originality",
       value: `${originalRatio}%`,
-      sub: `${insights.authoredReposCount} authored · ${insights.forkedReposCount} forks`,
+      note: `${insights.authoredReposCount} authored / ${insights.forkedReposCount} forked`,
     },
     {
-      label: "Last activity",
-      value: lastActiveText,
-      sub: `${insights.activity.totalEventsAnalyzed} recent events`,
+      label: "Cadence",
+      value: insights.rhythm,
+      note: `${insights.activity.totalEventsAnalyzed} recent events`,
+      isText: true,
     },
     {
       label: "Footprint",
       value: `${insights.codebaseSizeMB} MB`,
-      sub: `Avg ${formatSize(insights.avgRepoSizeKB)} / repo`,
+      note: `avg ${formatSize(insights.avgRepoSizeKB)}`,
     },
     {
-      label: "License hygiene",
+      label: "Licensed",
       value: `${insights.hygiene.licenseCoverage}%`,
-      sub:
-        insights.licenses.length > 0
-          ? `Primary: ${insights.licenses[0]}`
-          : "None declared",
+      note: insights.licenses.length > 0 ? insights.licenses[0] : "none declared",
     },
   ];
 
   return (
     <section
-      className="editorial-panel rounded-lg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 overflow-hidden"
-      aria-label="Key developer metrics"
+      className="border-y border-[var(--border)] py-3.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-4"
+      aria-label="Key metrics"
     >
-      {metrics.map((metric, idx) => (
-        <div
-          key={metric.label}
-          className={`p-4 sm:p-5 border-[var(--border)] ${
-            idx > 0 ? "lg:border-l" : ""
-          } ${idx >= 2 ? "border-t lg:border-t-0" : ""} ${
-            idx % 2 === 1 ? "border-l sm:border-l" : ""
-          } ${idx === 4 ? "col-span-2 sm:col-span-1" : ""}`}
-        >
-          <div className="font-mono text-[10px] uppercase tracking-[0.09em] text-[var(--ink-subtle)] mb-2">
-            {metric.label}
+      {stats.map((stat) => (
+        <div key={stat.label} className="min-w-0">
+          <div className="text-[11px] text-[var(--ink-subtle)]">{stat.label}</div>
+          <div
+            className={`font-mono font-semibold text-[var(--ink)] tabular-nums mt-0.5 truncate ${
+              stat.isText ? "text-sm leading-6" : "text-lg leading-6"
+            }`}
+          >
+            {stat.value}
           </div>
-          <div className="font-mono text-2xl font-semibold text-[var(--ink)] tracking-tight tabular-nums leading-none mb-1.5">
-            {metric.value}
-          </div>
-          <div className="text-[11px] text-[var(--ink-muted)] truncate">
-            {metric.sub}
+          <div className="font-mono text-[10.5px] text-[var(--ink-subtle)] truncate">
+            {stat.note}
           </div>
         </div>
       ))}

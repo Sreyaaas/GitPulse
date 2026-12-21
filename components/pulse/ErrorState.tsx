@@ -46,14 +46,14 @@ export default function ErrorState({
       <Navbar />
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 flex flex-col justify-center py-20">
-        <div className="editorial-panel rounded-lg p-8 sm:p-10 space-y-6">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--accent)]">
+        <div className="spec-panel rounded-md p-8 space-y-5">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-subtle)]">
             {isRateLimit ? <Clock size={14} /> : <AlertTriangle size={14} />}
             <span>{code}</span>
           </div>
 
           <div className="space-y-2">
-            <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[var(--ink)] tracking-tight">
+            <h1 className="text-2xl font-semibold text-[var(--ink)] tracking-tight">
               {title}
             </h1>
             <p className="text-sm text-[var(--ink-muted)] leading-relaxed max-w-lg">

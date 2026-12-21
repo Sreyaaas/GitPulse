@@ -86,24 +86,24 @@ export default function ExportCard({
       : jsonTelemetry;
 
   return (
-    <section className="editorial-panel rounded-lg overflow-hidden no-print">
-      <div className="px-5 sm:px-6 py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <section className="spec-panel rounded-md overflow-hidden no-print">
+      <div className="px-5 py-3.5 bg-[var(--surface-muted)]/60 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-            Export & Embed Studio
+          <h2 className="text-sm font-semibold text-[var(--ink)]">
+            Export & embed
           </h2>
           <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-            Drop a live SVG dossier into a GitHub README or export structured hiring notes.
+            Live SVG card, badge, Markdown summary, JSON telemetry, or print stylesheet PDF.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--ink)] transition-colors cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--ink)] cursor-pointer self-start sm:self-auto"
         >
           <Printer size={13} />
-          <span>Print / Save PDF</span>
+          <span>Print / PDF</span>
         </button>
       </div>
 

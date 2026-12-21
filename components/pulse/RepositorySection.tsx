@@ -32,7 +32,7 @@ export default function RepositorySection({
   const [languageFilter, setLanguageFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortKey>("impact");
   const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("table");
   const [showAll, setShowAll] = useState(false);
   const [clonedId, setClonedId] = useState<number | null>(null);
   const [inspectTarget, setInspectTarget] = useState<{
@@ -110,20 +110,20 @@ export default function RepositorySection({
   ];
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       {/* Header & Controls */}
-      <div className="flex flex-col gap-3 pb-3 border-b border-[var(--border)]">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-          <div>
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-              Repository Explorer
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-sm font-semibold text-[var(--ink)]">
+              Repositories
             </h2>
-            <p className="text-sm text-[var(--ink-muted)] mt-0.5">
-              Showing {displayed.length} of {filteredAndSorted.length} matching repositories
-            </p>
+            <span className="text-xs text-[var(--ink-subtle)] font-mono tabular-nums">
+              {displayed.length}/{filteredAndSorted.length}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[11px] font-mono self-start sm:self-auto overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[11px] font-mono self-start sm:self-auto overflow-x-auto max-w-full">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -132,10 +132,10 @@ export default function RepositorySection({
                   setFilter(tab.key);
                   setShowAll(false);
                 }}
-                className={`px-2.5 py-1 rounded-[4px] whitespace-nowrap transition-colors cursor-pointer ${
+                className={`px-2 py-0.5 rounded-[3px] whitespace-nowrap cursor-pointer ${
                   filter === tab.key
-                    ? "bg-[var(--surface)] text-[var(--ink)] font-medium shadow-xs"
-                    : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                    ? "bg-[var(--bg)] text-[var(--ink)] font-medium border border-[var(--border)]"
+                    : "text-[var(--ink-subtle)] hover:text-[var(--ink)] border border-transparent"
                 }`}
               >
                 {tab.label} ({tab.count})
@@ -156,7 +156,7 @@ export default function RepositorySection({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by name or topic…"
-              className="w-full h-8 pl-8 pr-3 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-subtle)] outline-none focus:border-[var(--border-strong)]"
+              className="w-full h-8 pl-8 pr-3 rounded border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-subtle)] outline-none focus:border-[var(--accent)]"
             />
           </div>
 
@@ -164,7 +164,7 @@ export default function RepositorySection({
             value={languageFilter}
             onChange={(e) => setLanguageFilter(e.target.value)}
             aria-label="Filter by language"
-            className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--border-strong)] cursor-pointer"
+            className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg)] text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--accent)] cursor-pointer"
           >
             <option value="all">All languages</option>
             {availableLanguages.map((lang) => (
@@ -178,7 +178,7 @@ export default function RepositorySection({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
             aria-label="Sort repositories"
-            className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--border-strong)] cursor-pointer"
+            className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg)] text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--accent)] cursor-pointer"
           >
             <option value="impact">Sort: Impact score</option>
             <option value="stars">Sort: Stars</option>
@@ -187,32 +187,32 @@ export default function RepositorySection({
             <option value="size">Sort: Size (KB)</option>
           </select>
 
-          <div className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 ml-auto">
-            <button
-              type="button"
-              onClick={() => setViewMode("grid")}
-              title="Grid view"
-              aria-label="Grid view"
-              className={`w-7 h-7 inline-flex items-center justify-center rounded-[4px] cursor-pointer ${
-                viewMode === "grid"
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
-              }`}
-            >
-              <LayoutGrid size={13} />
-            </button>
+          <div className="inline-flex rounded border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 ml-auto">
             <button
               type="button"
               onClick={() => setViewMode("table")}
               title="Table view"
               aria-label="Table view"
-              className={`w-7 h-7 inline-flex items-center justify-center rounded-[4px] cursor-pointer ${
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-[3px] cursor-pointer ${
                 viewMode === "table"
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                  ? "bg-[var(--bg)] text-[var(--ink)] border border-[var(--border)]"
+                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)] border border-transparent"
               }`}
             >
               <List size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              title="Grid view"
+              aria-label="Grid view"
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-[3px] cursor-pointer ${
+                viewMode === "grid"
+                  ? "bg-[var(--bg)] text-[var(--ink)] border border-[var(--border)]"
+                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)] border border-transparent"
+              }`}
+            >
+              <LayoutGrid size={13} />
             </button>
           </div>
         </div>
@@ -220,24 +220,24 @@ export default function RepositorySection({
 
       {/* Results */}
       {displayed.length === 0 ? (
-        <div className="editorial-panel rounded-lg p-10 text-center text-sm text-[var(--ink-subtle)]">
+        <div className="spec-panel rounded-md p-8 text-center text-xs text-[var(--ink-subtle)]">
           No repositories match the current filters.
         </div>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {displayed.map((repo) => (
             <article
               key={repo.id}
-              className="editorial-panel rounded-lg p-4 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+              className="spec-panel rounded-md p-4 flex flex-col justify-between gap-3 hover:border-[var(--border-strong)] transition-colors"
             >
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <a
                       href={repo.html_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-mono text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent)] transition-colors truncate block"
+                      className="font-mono text-[13px] font-medium text-[var(--accent)] hover:underline underline-offset-2 truncate block"
                     >
                       {repo.name}
                     </a>
@@ -257,7 +257,7 @@ export default function RepositorySection({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0 no-print">
+                  <div className="flex items-center gap-0.5 shrink-0 no-print">
                     <button
                       type="button"
                       onClick={() =>
@@ -296,8 +296,8 @@ export default function RepositorySection({
                   </div>
                 </div>
 
-                <p className="text-xs text-[var(--ink-muted)] line-clamp-2 leading-relaxed min-h-[2.5em]">
-                  {repo.description || "No description provided."}
+                <p className="text-xs text-[var(--ink-muted)] line-clamp-2 leading-relaxed">
+                  {repo.description || "—"}
                 </p>
 
                 {repo.topics && repo.topics.length > 0 && (
@@ -314,14 +314,14 @@ export default function RepositorySection({
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+              <div className="pt-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="inline-flex items-center gap-1">
-                    <Star size={11} className="text-[var(--accent)]" />
+                    <Star size={11} className="text-[var(--ink-subtle)]" />
                     {formatCompactNumber(repo.stargazers_count)}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <GitFork size={11} />
+                    <GitFork size={11} className="text-[var(--ink-subtle)]" />
                     {formatCompactNumber(repo.forks_count)}
                   </span>
                   {repo.language && (
@@ -343,7 +343,7 @@ export default function RepositorySection({
           ))}
         </div>
       ) : (
-        <div className="editorial-panel rounded-lg overflow-x-auto">
+        <div className="spec-panel rounded-md overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)] bg-[var(--surface-muted)]/50">

@@ -42,24 +42,22 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
   ];
 
   return (
-    <section className="editorial-panel rounded-lg overflow-hidden">
-      <div className="px-5 sm:px-6 py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-            Recent Public Event Stream
-          </h2>
-        </div>
+    <section className="spec-panel rounded-md overflow-hidden">
+      <div className="px-5 py-3 bg-[var(--surface-muted)]/60 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-[var(--ink)]">
+          Recent events
+        </h2>
 
-        <div className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[11px] font-mono self-start sm:self-auto no-print">
+        <div className="inline-flex rounded border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[11px] font-mono self-start sm:self-auto no-print">
           {tabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer ${
+              className={`px-2 py-0.5 rounded-[3px] cursor-pointer ${
                 filter === tab.key
-                  ? "bg-[var(--surface)] text-[var(--ink)] font-medium shadow-xs"
-                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                  ? "bg-[var(--bg)] text-[var(--ink)] font-medium border border-[var(--border)]"
+                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)] border border-transparent"
               }`}
             >
               {tab.label}

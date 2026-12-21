@@ -38,8 +38,8 @@ export default function PulseNavbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[var(--border)] header-blur no-print">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 w-full border-b border-[var(--border)] bg-[var(--bg)] no-print">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-13 flex items-center justify-between gap-3">
         {/* Left: Back + Breadcrumb */}
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
