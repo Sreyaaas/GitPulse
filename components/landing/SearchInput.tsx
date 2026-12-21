@@ -1,28 +1,58 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, Loader2, Search } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ArrowRight, GitCompareArrows, Loader2, Clock, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { parseGitHubInput } from "@/lib/github/utils";
+import {
+  clearRecentProfiles,
+  getRecentProfiles,
+  RecentProfileEntry,
+} from "@/lib/storage";
 
-const STARTER_PROMPTS = [
+const STARTER_PROFILES = [
   { name: "torvalds", role: "Linux / Git" },
-  { name: "shadcn", role: "UI Design" },
-  { name: "leerob", role: "Next.js" },
   { name: "antfu", role: "Vue / Vite" },
+  { name: "shadcn", role: "UI systems" },
+  { name: "sindresorhus", role: "OSS tools" },
+];
+
+const SAMPLE_PAIRS = [
+  { a: "torvalds", b: "antfu" },
+  { a: "shadcn", b: "leerob" },
 ];
 
 export default function SearchInput() {
-  const [username, setUsername] = useState("");
+  const [input, setInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [recent, setRecent] = useState<RecentProfileEntry[]>([]);
   const router = useRouter();
 
-  const handleAnalyze = (targetUser?: string) => {
-    const userToFetch = (targetUser || username).trim();
-    if (!userToFetch) return;
-    
+  useEffect(() => {
+    setRecent(getRecentProfiles());
+  }, []);
+
+  const handleAnalyze = (raw?: string) => {
+    const value = (raw ?? input).trim();
+    if (!value) return;
+
+    const parsed = parseGitHubInput(value);
+    if (parsed.type === "invalid") {
+      setError("Enter a valid GitHub handle, profile URL, or two handles like \"a vs b\".");
+      return;
+    }
+
+    setError(null);
     setIsLoading(true);
-    router.push(`/pulse/${userToFetch.toLowerCase()}`);
+    if (parsed.type === "compare") {
+      router.push(
+        `/compare?a=${encodeURIComponent(parsed.a)}&b=${encodeURIComponent(parsed.b)}`
+      );
+    } else {
+      router.push(`/pulse/${encodeURIComponent(parsed.username)}`);
+    }
   };
 
   const onSubmit = (e: React.FormEvent) => {
@@ -30,86 +60,147 @@ export default function SearchInput() {
     handleAnalyze();
   };
 
+  const handleClearRecent = () => {
+    clearRecentProfiles();
+    setRecent([]);
+  };
+
   return (
-    <div className="w-full max-w-xl mx-auto space-y-3.5 sm:space-y-4 px-2 sm:px-0">
-      {/* Clean Search Input */}
-      <motion.form 
-        onSubmit={onSubmit}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-        className="relative"
-      >
-        <div className="relative flex items-center bg-zinc-950/80 border border-white/12 hover:border-white/25 focus-within:border-white/40 focus-within:ring-2 focus-within:ring-white/10 rounded-2xl p-1.5 sm:p-2 pl-3.5 sm:pl-4 pr-1.5 sm:pr-2 backdrop-blur-xl shadow-lg transition-all duration-200">
-          
-          <div className="shrink-0 flex items-center justify-center pr-2 text-zinc-500">
-            <Search size={16} className="sm:w-[18px] sm:h-[18px]" />
+    <div className="w-full max-w-2xl space-y-5 mt-9">
+      <form onSubmit={onSubmit} className="space-y-2">
+        <label htmlFor="github-input" className="sr-only">
+          GitHub username, profile URL, or comparison query
+        </label>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex-1 flex items-center bg-[var(--surface)] border border-[var(--border-strong)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-md transition-colors">
+            <span className="pl-3.5 pr-1 font-mono text-xs text-[var(--ink-subtle)] select-none shrink-0">
+              github.com/
+            </span>
+            <input
+              id="github-input"
+              type="text"
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (error) setError(null);
+              }}
+              disabled={isLoading}
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck="false"
+              placeholder="username or a vs b"
+              className="w-full bg-transparent py-3 pr-3 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--ink-subtle)] outline-none disabled:opacity-50"
+            />
           </div>
 
-          <input 
-            type="text" 
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            disabled={isLoading}
-            autoCapitalize="none"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck="false"
-            placeholder="GitHub username (e.g. shadcn)..."
-            className="w-full bg-transparent px-1 py-2 sm:py-2.5 outline-hidden text-sm sm:text-base font-normal placeholder:text-zinc-500 text-white disabled:opacity-50"
-          />
+          <button
+            type="submit"
+            disabled={isLoading || !input.trim()}
+            className="inline-flex items-center justify-center gap-2 bg-[var(--ink)] text-[var(--bg)] hover:opacity-90 px-5 py-3 rounded-md text-sm font-medium transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 size={15} className="animate-spin" />
+                <span>Generating…</span>
+              </>
+            ) : parseGitHubInput(input).type === "compare" ? (
+              <>
+                <GitCompareArrows size={15} />
+                <span>Compare</span>
+              </>
+            ) : (
+              <>
+                <span>Open dossier</span>
+                <ArrowRight size={15} />
+              </>
+            )}
+          </button>
+        </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="hidden sm:inline-block px-2 py-1 rounded text-[10px] font-mono tracking-wider text-zinc-500 bg-white/5 border border-white/10 select-none">
-              ↵
-            </span>
-            <button 
-              type="submit"
-              disabled={isLoading || !username.trim()}
-              className="flex items-center gap-1 sm:gap-1.5 bg-white text-black hover:bg-zinc-200 px-3.5 sm:px-4 py-2 sm:py-2 rounded-xl font-semibold text-xs sm:text-sm min-h-[38px] sm:min-h-[40px] transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+        {error && (
+          <p className="text-xs text-[var(--accent)] font-medium" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+
+      {/* Starter profiles + Compare pairs */}
+      <div className="flex flex-col gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-subtle)] mr-1">
+            Try
+          </span>
+          {STARTER_PROFILES.map((starter) => (
+            <button
+              key={starter.name}
+              type="button"
+              disabled={isLoading}
+              onClick={() => {
+                setInput(starter.name);
+                handleAnalyze(starter.name);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isLoading ? (
-                <>
-                  <Loader2 size={13} className="animate-spin" />
-                  <span className="hidden sm:inline">Analyzing...</span>
-                </>
-              ) : (
-                <>
-                  <span>Analyze</span>
-                  <ArrowRight size={13} />
-                </>
-              )}
+              <span className="font-mono font-medium">@{starter.name}</span>
+              <span className="text-[var(--ink-subtle)] hidden sm:inline">
+                {starter.role}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--ink-subtle)]">
+          <span className="font-mono uppercase tracking-[0.08em]">Compare</span>
+          {SAMPLE_PAIRS.map((pair) => (
+            <Link
+              key={`${pair.a}-${pair.b}`}
+              href={`/compare?a=${pair.a}&b=${pair.b}`}
+              className="inline-flex items-center gap-1 font-mono text-[var(--ink-muted)] hover:text-[var(--accent)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors"
+            >
+              {pair.a} vs {pair.b}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Recent lookups from localStorage */}
+      {recent.length > 0 && (
+        <div className="pt-4 border-t border-[var(--border)]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+              <Clock size={12} />
+              Recent dossiers
+            </span>
+            <button
+              type="button"
+              onClick={handleClearRecent}
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-subtle)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            >
+              <X size={11} />
+              Clear
             </button>
           </div>
+          <div className="flex flex-wrap gap-2">
+            {recent.map((item) => (
+              <Link
+                key={item.login}
+                href={`/pulse/${encodeURIComponent(item.login)}`}
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-muted)]/60 hover:bg-[var(--surface)] hover:border-[var(--border-strong)] transition-colors text-xs"
+              >
+                <span className="font-mono font-medium text-[var(--ink)]">
+                  @{item.login}
+                </span>
+                {typeof item.score === "number" && (
+                  <span className="font-mono text-[11px] text-[var(--ink-subtle)] tabular-nums">
+                    {item.score}
+                  </span>
+                )}
+              </Link>
+            ))}
+          </div>
         </div>
-      </motion.form>
-
-      {/* Clean Starter Chips */}
-      <motion.div 
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-0.5"
-      >
-        <span className="text-[11px] sm:text-xs text-zinc-500 font-medium mr-0.5 select-none">
-          Try:
-        </span>
-        {STARTER_PROMPTS.map((starter) => (
-          <button
-            key={starter.name}
-            type="button"
-            onClick={() => {
-              setUsername(starter.name);
-              handleAnalyze(starter.name);
-            }}
-            disabled={isLoading}
-            className="group flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 hover:border-white/20 text-[11px] sm:text-xs text-zinc-400 hover:text-white transition-all duration-150 cursor-pointer shadow-xs active:scale-95 min-h-[32px]"
-          >
-            <span className="text-zinc-200 font-medium">@{starter.name}</span>
-            <span className="text-zinc-500 text-[10px] hidden xs:inline sm:inline">({starter.role})</span>
-          </button>
-        ))}
-      </motion.div>
+      )}
     </div>
   );
 }

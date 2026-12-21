@@ -1,31 +1,18 @@
-"use client";
-
-import { motion } from "framer-motion";
-
 export default function Hero() {
   return (
-    <div className="text-center space-y-2.5 sm:space-y-3 mb-6 sm:mb-10 max-w-2xl mx-auto px-2">
-      {/* Main Title */}
-      <motion.h1 
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="text-5xl sm:text-7xl md:text-8xl font-bold tracking-tight select-none"
-      >
-        <span className="heading-gradient">
-          GitPulse
-        </span>
-      </motion.h1>
-      
-      {/* Subtitle */}
-      <motion.p
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-        className="text-base sm:text-xl md:text-2xl text-zinc-300 font-medium tracking-tight"
-      >
-        Know any developer in seconds.
-      </motion.p>
+    <div className="max-w-3xl space-y-5">
+      <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-subtle)]">
+        <span className="inline-block w-2 h-2 rounded-[2px] bg-[var(--accent)]" aria-hidden="true" />
+        <span>Open-source developer dossier</span>
+      </div>
+
+      <h1 className="font-serif text-4xl sm:text-6xl lg:text-[64px] font-normal tracking-[-0.025em] leading-[1.05] text-[var(--ink)]">
+        Read any GitHub profile like an engineering brief.
+      </h1>
+
+      <p className="text-base sm:text-lg text-[var(--ink-muted)] max-w-xl leading-relaxed font-normal">
+        Paste a username, profile URL, or <code className="font-mono text-[0.9em] text-[var(--ink)] bg-[var(--surface-muted)] px-1.5 py-0.5 rounded">a vs b</code>. GitPulse turns public repositories and activity into a transparent, shareable dossier — with zero guesswork.
+      </p>
     </div>
   );
 }
