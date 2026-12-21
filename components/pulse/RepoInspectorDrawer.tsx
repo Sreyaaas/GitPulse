@@ -24,47 +24,6 @@ export default function RepoInspectorDrawer({
   target: { owner: string; repo: string; htmlUrl: string } | null;
   onClose: () => void;
 }) {
-  const [data, setData] = useState<RepoDetails | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copiedClone, setCopiedClone] = useState(false);
-
-  useEffect(() => {
-    if (!target) {
-      setData(null);
-      setError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setData(null);
-
-    fetch(
-      `/api/repo/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`
-    )
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Unable to load repository details.");
-        return (await res.json()) as RepoDetails;
-      })
-      .then((json) => {
-        if (!cancelled) setData(json);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Request failed.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [target]);
-
   useEffect(() => {
     if (!target) return;
     const onKey = (e: KeyboardEvent) => {
@@ -75,6 +34,55 @@ export default function RepoInspectorDrawer({
   }, [target, onClose]);
 
   if (!target) return null;
+
+  return (
+    <RepoInspectorDrawerInner
+      key={`${target.owner}/${target.repo}`}
+      target={target}
+      onClose={onClose}
+    />
+  );
+}
+
+function RepoInspectorDrawerInner({
+  target,
+  onClose,
+}: {
+  target: { owner: string; repo: string; htmlUrl: string };
+  onClose: () => void;
+}) {
+  const [data, setData] = useState<RepoDetails | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedClone, setCopiedClone] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch(
+      `/api/repo/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`
+    )
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Unable to load repository details.");
+        return (await res.json()) as RepoDetails;
+      })
+      .then((json) => {
+        if (!cancelled) {
+          setData(json);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Request failed.");
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [target.owner, target.repo]);
 
   const cloneUrl = `${target.htmlUrl}.git`;
   const homepageUrl = safeExternalUrl(data?.homepage);

@@ -43,10 +43,12 @@ export default function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setRecent(getRecentProfiles());
+        setQuery("");
         setOpen((prev) => !prev);
       } else if (e.key === "/" && !isTypingField && !open) {
         e.preventDefault();
         setRecent(getRecentProfiles());
+        setQuery("");
         setOpen(true);
       } else if (e.key === "Escape" && open) {
         setOpen(false);
@@ -55,6 +57,7 @@ export default function CommandPalette() {
 
     const onCustomOpen = () => {
       setRecent(getRecentProfiles());
+      setQuery("");
       setOpen(true);
     };
 
@@ -67,10 +70,9 @@ export default function CommandPalette() {
   }, [open]);
 
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setTimeout(() => inputRef.current?.focus(), 10);
-    }
+    if (!open) return;
+    const id = setTimeout(() => inputRef.current?.focus(), 10);
+    return () => clearTimeout(id);
   }, [open]);
 
   if (!open) return null;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { ArrowRight, GitCompareArrows, Loader2, Clock, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -10,6 +10,8 @@ import {
   getRecentProfiles,
   RecentProfileEntry,
 } from "@/lib/storage";
+
+const emptySubscribe = () => () => {};
 
 const STARTER_PROFILES = [
   { name: "torvalds", role: "Linux / Git" },
@@ -27,12 +29,16 @@ export default function SearchInput() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [recent, setRecent] = useState<RecentProfileEntry[]>([]);
+  const [cleared, setCleared] = useState(false);
   const router = useRouter();
 
-  useEffect(() => {
-    setRecent(getRecentProfiles());
-  }, []);
+  const storedJson = useSyncExternalStore(
+    emptySubscribe,
+    () => JSON.stringify(getRecentProfiles()),
+    () => "[]"
+  );
+
+  const recent: RecentProfileEntry[] = cleared ? [] : JSON.parse(storedJson);
 
   const handleAnalyze = (raw?: string) => {
     const value = (raw ?? input).trim();
@@ -62,7 +68,7 @@ export default function SearchInput() {
 
   const handleClearRecent = () => {
     clearRecentProfiles();
-    setRecent([]);
+    setCleared(true);
   };
 
   return (

@@ -19,10 +19,9 @@ export default function ErrorState({
   resetAt,
 }: ErrorStateProps) {
   const isRateLimit = reason === "rate_limited";
-  const resetText =
-    resetAt && resetAt > Date.now()
-      ? `${Math.max(1, Math.ceil((resetAt - Date.now()) / 60000))} min`
-      : null;
+  const resetText = resetAt
+    ? new Date(resetAt).toISOString().slice(11, 16) + " UTC"
+    : null;
 
   const title =
     reason === "rate_limited"
@@ -64,7 +63,7 @@ export default function ErrorState({
             {isRateLimit && (
               <p className="text-xs text-[var(--ink-subtle)] font-mono pt-1">
                 {resetText
-                  ? `Anonymous quota resets in ~${resetText}. `
+                  ? `Anonymous quota resets at ~${resetText}. `
                   : ""}
                 Tip: set a GITHUB_TOKEN environment variable on self-hosted deployments for 5,000 req/hr.
               </p>
