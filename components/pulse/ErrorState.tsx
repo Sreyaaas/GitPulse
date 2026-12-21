@@ -1,52 +1,95 @@
 "use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Search } from 'lucide-react';
-import Navbar from '../layout/Navbar';
+import Link from "next/link";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import { ArrowLeft, AlertTriangle, Clock } from "lucide-react";
 
 interface ErrorStateProps {
   username: string;
+  reason?: "not_found" | "rate_limited" | "network_error" | "invalid_username";
+  message?: string;
+  resetAt?: number;
 }
 
-export default function ErrorState({ username }: ErrorStateProps) {
+export default function ErrorState({
+  username,
+  reason = "not_found",
+  message,
+  resetAt,
+}: ErrorStateProps) {
+  const isRateLimit = reason === "rate_limited";
+  const resetText =
+    resetAt && resetAt > Date.now()
+      ? `${Math.max(1, Math.ceil((resetAt - Date.now()) / 60000))} min`
+      : null;
+
+  const title =
+    reason === "rate_limited"
+      ? "GitHub rate limit reached"
+      : reason === "invalid_username"
+      ? "Invalid GitHub username"
+      : reason === "network_error"
+      ? "Could not reach GitHub"
+      : "Profile not found";
+
+  const code =
+    reason === "rate_limited"
+      ? "HTTP 403 · RATE_LIMITED"
+      : reason === "invalid_username"
+      ? "INPUT · INVALID_HANDLE"
+      : reason === "network_error"
+      ? "UPSTREAM · NETWORK_ERROR"
+      : "HTTP 404 · NOT_FOUND";
+
   return (
-    <main className="min-h-screen bg-background flex flex-col items-center justify-center text-center px-6 relative overflow-hidden">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
-      
-      {/* Decorative Blur for Error */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-red-500/5 blur-[120px] rounded-full pointer-events-none" />
 
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        className="z-10"
-      >
-        <div className="w-16 h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center mx-auto mb-8">
-          <Search size={24} className="text-zinc-500" />
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 flex flex-col justify-center py-20">
+        <div className="editorial-panel rounded-lg p-8 sm:p-10 space-y-6">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--accent)]">
+            {isRateLimit ? <Clock size={14} /> : <AlertTriangle size={14} />}
+            <span>{code}</span>
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[var(--ink)] tracking-tight">
+              {title}
+            </h1>
+            <p className="text-sm text-[var(--ink-muted)] leading-relaxed max-w-lg">
+              {message ||
+                `We couldn't load a public GitHub profile for @${username}. Verify the handle exists and isn't private.`}
+            </p>
+            {isRateLimit && (
+              <p className="text-xs text-[var(--ink-subtle)] font-mono pt-1">
+                {resetText
+                  ? `Anonymous quota resets in ~${resetText}. `
+                  : ""}
+                Tip: set a GITHUB_TOKEN environment variable on self-hosted deployments for 5,000 req/hr.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-[var(--ink)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition-opacity"
+            >
+              <ArrowLeft size={14} />
+              <span>Return to search</span>
+            </Link>
+            <Link
+              href="/compare"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-[var(--border)] bg-[var(--surface)] text-sm font-medium text-[var(--ink)] hover:border-[var(--border-strong)]"
+            >
+              Compare profiles
+            </Link>
+          </div>
         </div>
-        
-        <h2 className="text-4xl md:text-5xl font-display font-bold mb-4 tracking-tighter text-white">
-          Pulse Not Detected
-        </h2>
-        
-        <p className="text-zinc-500 text-lg font-light italic mb-12 max-w-sm mx-auto leading-relaxed">
-          The developer profile for <span className="text-zinc-300">@{username}</span> does not exist or is currently private.
-        </p>
+      </main>
 
-        <Link 
-          href="/" 
-          className="inline-flex items-center justify-center bg-white text-black px-10 py-4 rounded-full font-bold text-sm hover:bg-zinc-200 transition-all active:scale-95 shadow-[0_0_30px_rgba(255,255,255,0.1)]"
-        >
-          Return to Launchpad
-        </Link>
-      </motion.div>
-
-      <footer className="fixed bottom-12 text-[10px] uppercase tracking-[0.4em] text-zinc-700 font-medium">
-        Error Code: 404_USER_NOT_FOUND
-      </footer>
-    </main>
+      <Footer />
+    </div>
   );
 }

@@ -1,113 +1,200 @@
 "use client";
 
 import { GitHubUser, DeveloperInsights } from "@/types/github";
-import { motion } from "framer-motion";
 import Image from "next/image";
-import { MapPin, Building2, Users, FolderGit2, Globe, Calendar, CheckCircle2 } from "lucide-react";
+import {
+  MapPin,
+  Building2,
+  Link as LinkIcon,
+  Calendar,
+  Users,
+  CheckCircle2,
+  AtSign,
+} from "lucide-react";
+import { safeExternalUrl } from "@/lib/github/utils";
 
-export default function ProfileHeader({ 
-  user, 
-  insights 
-}: { 
+export default function ProfileHeader({
+  user,
+  insights,
+  isPartialRepoSample = false,
+}: {
   user: GitHubUser;
   insights: DeveloperInsights;
+  isPartialRepoSample?: boolean;
 }) {
+  const blogUrl = safeExternalUrl(user.blog);
+
   return (
-    <div className="w-full pt-2 pb-8">
-      <motion.div 
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-col items-center text-center max-w-2xl mx-auto"
-      >
-        {/* Avatar with Clean Border */}
-        <div className="relative w-24 h-24 sm:w-28 sm:h-28 mb-4 group">
-          <div className="relative w-full h-full rounded-full p-1 bg-zinc-900 border border-white/20 shadow-md overflow-hidden">
-            <Image 
-              src={user.avatar_url} 
-              alt={user.login} 
-              fill 
-              sizes="112px"
-              className="rounded-full object-cover transition-transform duration-300 group-hover:scale-105"
+    <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-[var(--border)]">
+      {/* Left: Editorial Profile Identity */}
+      <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                insights.isActiveCoder ? "bg-[var(--positive)]" : "bg-[var(--border-strong)]"
+              }`}
+              aria-hidden="true"
             />
+            <span>
+              {user.type === "Organization" ? "Organization Dossier" : "Developer Dossier"}
+            </span>
+            <span>·</span>
+            <span>{insights.rhythm}</span>
           </div>
-          {/* Active status indicator dot */}
-          {insights.isActiveCoder && (
-            <span 
-              title="Active contributor in the last 45 days"
-              className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-zinc-950 rounded-full shadow-xs" 
-            />
+
+          <div className="flex items-start gap-4 sm:gap-5">
+            <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-muted)] overflow-hidden shrink-0">
+              <Image
+                src={user.avatar_url}
+                alt={user.login}
+                fill
+                sizes="80px"
+                priority
+                className="object-cover"
+              />
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] leading-[1.1] text-[var(--ink)]">
+                  {user.name || user.login}
+                </h1>
+                {user.hireable && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--positive)]/30 bg-[var(--positive-soft)] text-[var(--positive)] font-mono text-[10px] font-semibold uppercase tracking-[0.06em]">
+                    <CheckCircle2 size={10} />
+                    Open to hire
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--ink-muted)]">
+                <a
+                  href={user.html_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--accent)] hover:underline underline-offset-4 font-medium"
+                >
+                  @{user.login}
+                </a>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar size={12} className="text-[var(--ink-subtle)]" />
+                  Joined {insights.joinedYear} ({insights.tenureYears}y)
+                </span>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Users size={12} className="text-[var(--ink-subtle)]" />
+                  {user.followers.toLocaleString()} followers
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {user.bio && (
+            <p className="text-sm sm:text-[15px] text-[var(--ink-muted)] leading-relaxed max-w-2xl">
+              {user.bio}
+            </p>
           )}
         </div>
 
-        {/* Name and Handle */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white">
-            {user.name || user.login}
-          </h1>
-          {user.hireable && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-              <CheckCircle2 size={11} /> Available for Hire
+        {/* Inline Verified Metadata */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ink-muted)]">
+          {user.company && (
+            <span className="inline-flex items-center gap-1.5">
+              <Building2 size={13} className="text-[var(--ink-subtle)]" />
+              {user.company}
+            </span>
+          )}
+          {user.location && (
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin size={13} className="text-[var(--ink-subtle)]" />
+              {user.location}
+            </span>
+          )}
+          {blogUrl && (
+            <a
+              href={blogUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-[var(--accent)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors"
+            >
+              <LinkIcon size={13} className="text-[var(--ink-subtle)]" />
+              {user.blog?.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+            </a>
+          )}
+          {user.twitter_username && (
+            <a
+              href={`https://x.com/${encodeURIComponent(user.twitter_username)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors"
+            >
+              <AtSign size={13} className="text-[var(--ink-subtle)]" />
+              {user.twitter_username}
+            </a>
+          )}
+          {isPartialRepoSample && (
+            <span className="font-mono text-[11px] text-[var(--ink-subtle)]">
+              Sampled top 200 of {user.public_repos} public repos
             </span>
           )}
         </div>
+      </div>
 
-        <div className="flex items-center gap-2 text-zinc-400 font-mono text-xs sm:text-sm mb-3">
-          <span className="text-blue-400 font-medium">@{user.login}</span>
-          <span className="text-zinc-600">&bull;</span>
-          <span className="flex items-center gap-1 text-zinc-400 text-xs">
-            <Calendar size={12} className="text-zinc-500" /> {insights.tenureYears}y on GitHub
-          </span>
-          {insights.followerRatio >= 2 && (
-            <>
-              <span className="text-zinc-600">&bull;</span>
-              <span className="text-purple-400 text-xs font-mono">{insights.followerRatio}x Ratio</span>
-            </>
-          )}
-        </div>
-
-        {/* Bio */}
-        {user.bio && (
-          <p className="text-zinc-300 text-xs sm:text-sm font-normal max-w-lg leading-relaxed mb-4 px-2">
-            {user.bio}
-          </p>
-        )}
-
-        {/* Verified Metadata Row */}
-        <div className="flex flex-wrap justify-center items-center gap-2 text-xs text-zinc-400">
-          {user.company && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/10">
-              <Building2 size={12} className="text-zinc-500" />
-              <span>{user.company}</span>
+      {/* Right: Transparent 5-Axis Score Ledger */}
+      <div className="lg:col-span-5 editorial-panel rounded-lg p-5 flex flex-col justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-subtle)] mb-1">
+              GitPulse Index
             </div>
-          )}
-          {user.location && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/10">
-              <MapPin size={12} className="text-zinc-500" />
-              <span>{user.location}</span>
+            <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+              <span className="text-3xl font-bold text-[var(--ink)] tracking-tight">
+                {insights.healthScore}
+              </span>
+              <span className="text-xs text-[var(--ink-subtle)]">/ 100</span>
             </div>
-          )}
-          {user.blog && (
-            <a 
-              href={user.blog.startsWith("http") ? user.blog : `https://${user.blog}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-blue-400 hover:text-blue-300 transition-colors"
-            >
-              <Globe size={12} />
-              <span>Website ↗</span>
-            </a>
-          )}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/10">
-            <Users size={12} className="text-zinc-500" />
-            <span>{user.followers.toLocaleString()} Followers</span>
           </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/10">
-            <FolderGit2 size={12} className="text-zinc-500" />
-            <span>{user.public_repos} Repos</span>
+
+          <div className="text-right">
+            <span className="inline-flex items-center justify-center min-w-[44px] h-9 px-2.5 rounded bg-[var(--accent)] text-white font-mono text-base font-bold">
+              {insights.grade}
+            </span>
+            <div className="font-mono text-[10px] text-[var(--ink-subtle)] mt-1">
+              Weighted sum
+            </div>
           </div>
         </div>
-      </motion.div>
-    </div>
+
+        <div className="space-y-2.5">
+          {insights.scoreAxes.map((axis) => {
+            const pct = axis.max > 0 ? Math.round((axis.score / axis.max) * 100) : 0;
+            return (
+              <div key={axis.key} className="space-y-1">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="font-medium text-[var(--ink)]">{axis.label}</span>
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums shrink-0">
+                    {axis.score}
+                    <span className="text-[var(--ink-subtle)]">/{axis.max}</span>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-[2px] bg-[var(--surface-muted)] overflow-hidden">
+                  <div
+                    className={`h-full rounded-[2px] transition-all duration-500 ${
+                      axis.key === "activity" ? "bg-[var(--accent)]" : "bg-[var(--ink)]"
+                    }`}
+                    style={{ width: `${Math.max(2, pct)}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-[var(--ink-subtle)] leading-tight">
+                  {axis.detail}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 }

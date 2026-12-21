@@ -1,201 +1,450 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { GitHubRepo } from "@/types/github";
-import GlassCard from "../shared/GlassCard";
-import { Star, GitFork, ExternalLink, Calendar, Scale, Terminal, Check } from "lucide-react";
-import { LANGUAGE_COLORS } from "@/lib/github/language";
+import {
+  Star,
+  GitFork,
+  Search,
+  LayoutGrid,
+  List,
+  Terminal,
+  Check,
+  ExternalLink,
+  BookOpen,
+} from "lucide-react";
+import { getLanguageColor } from "@/lib/github/language";
+import { scoreRepoImpact } from "@/lib/github/parser";
+import { formatCompactNumber, formatRelativeTime, formatSize } from "@/lib/github/utils";
+import RepoInspectorDrawer from "./RepoInspectorDrawer";
 
-export default function RepositorySection({ repos }: { repos: GitHubRepo[] }) {
-  const [filter, setFilter] = useState<"authored" | "forks" | "all">("authored");
+type RepoFilter = "authored" | "forks" | "archived" | "all";
+type SortKey = "impact" | "stars" | "pushed" | "forks" | "size";
+
+export default function RepositorySection({
+  repos,
+  owner,
+}: {
+  repos: GitHubRepo[];
+  owner: string;
+}) {
+  const [filter, setFilter] = useState<RepoFilter>("authored");
+  const [languageFilter, setLanguageFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("impact");
+  const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [showAll, setShowAll] = useState(false);
   const [clonedId, setClonedId] = useState<number | null>(null);
+  const [inspectTarget, setInspectTarget] = useState<{
+    owner: string;
+    repo: string;
+    htmlUrl: string;
+  } | null>(null);
 
-  const authoredRepos = repos.filter(r => !r.fork);
-  const forkedRepos = repos.filter(r => r.fork);
+  const counts = useMemo(() => {
+    const authored = repos.filter((r) => !r.fork).length;
+    const forks = repos.filter((r) => r.fork).length;
+    const archived = repos.filter((r) => r.archived).length;
+    return { authored, forks, archived, all: repos.length };
+  }, [repos]);
 
-  const displayedRepos = filter === "authored" 
-    ? (authoredRepos.length > 0 ? authoredRepos : repos)
-    : filter === "forks" 
-    ? forkedRepos 
-    : repos;
+  const availableLanguages = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of repos) {
+      if (r.language) set.add(r.language);
+    }
+    return Array.from(set).sort();
+  }, [repos]);
 
-  // Sort by stars descending, then pushed_at
-  const sorted = [...displayedRepos]
-    .sort((a, b) => {
-      if (b.stargazers_count !== a.stargazers_count) {
-        return b.stargazers_count - a.stargazers_count;
-      }
-      return new Date(b.pushed_at || b.updated_at).getTime() - new Date(a.pushed_at || a.updated_at).getTime();
-    })
-    .slice(0, 9);
+  const filteredAndSorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return repos
+      .filter((r) => {
+        if (filter === "authored" && r.fork) return false;
+        if (filter === "forks" && !r.fork) return false;
+        if (filter === "archived" && !r.archived) return false;
+        if (languageFilter !== "all" && r.language !== languageFilter) return false;
+        if (q) {
+          const hay = `${r.name} ${r.description || ""} ${(r.topics || []).join(" ")}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        switch (sortBy) {
+          case "stars":
+            return b.stargazers_count - a.stargazers_count;
+          case "forks":
+            return b.forks_count - a.forks_count;
+          case "size":
+            return b.size - a.size;
+          case "pushed":
+            return (
+              new Date(b.pushed_at || b.updated_at).getTime() -
+              new Date(a.pushed_at || a.updated_at).getTime()
+            );
+          case "impact":
+          default:
+            return scoreRepoImpact(b) - scoreRepoImpact(a);
+        }
+      });
+  }, [repos, filter, languageFilter, sortBy, search]);
 
-  const copyCloneCmd = (e: React.MouseEvent, repo: GitHubRepo) => {
-    e.preventDefault();
-    e.stopPropagation();
-    navigator.clipboard.writeText(`git clone ${repo.html_url}.git`);
-    setClonedId(repo.id);
-    setTimeout(() => setClonedId(null), 2000);
+  const displayed = showAll ? filteredAndSorted : filteredAndSorted.slice(0, 9);
+
+  const handleCopyClone = async (repo: GitHubRepo) => {
+    try {
+      await navigator.clipboard.writeText(`git clone ${repo.html_url}.git`);
+      setClonedId(repo.id);
+      setTimeout(() => setClonedId(null), 1800);
+    } catch {
+      // Ignore
+    }
   };
 
+  const tabs: Array<{ key: RepoFilter; label: string; count: number }> = [
+    { key: "authored", label: "Authored", count: counts.authored },
+    { key: "forks", label: "Forks", count: counts.forks },
+    { key: "archived", label: "Archived", count: counts.archived },
+    { key: "all", label: "All", count: counts.all },
+  ];
+
   return (
-    <section className="w-full max-w-5xl mx-auto mb-8 sm:mb-10">
-      {/* Section Header with Responsive Filter Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-5">
-        <div>
-          <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-            Flagship Repositories
-          </h3>
-          <p className="text-[11px] sm:text-xs text-zinc-400">
-            Ranked by authentic impact and commit recency
-          </p>
+    <section className="space-y-4">
+      {/* Header & Controls */}
+      <div className="flex flex-col gap-3 pb-3 border-b border-[var(--border)]">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
+              Repository Explorer
+            </h2>
+            <p className="text-sm text-[var(--ink-muted)] mt-0.5">
+              Showing {displayed.length} of {filteredAndSorted.length} matching repositories
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[11px] font-mono self-start sm:self-auto overflow-x-auto max-w-full">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setFilter(tab.key);
+                  setShowAll(false);
+                }}
+                className={`px-2.5 py-1 rounded-[4px] whitespace-nowrap transition-colors cursor-pointer ${
+                  filter === tab.key
+                    ? "bg-[var(--surface)] text-[var(--ink)] font-medium shadow-xs"
+                    : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Filter Pills with Horizontal Scroll on Mobile */}
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.03] border border-white/10 text-xs overflow-x-auto no-scrollbar self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setFilter("authored")}
-            className={`px-2.5 sm:px-3 py-1 rounded-md font-medium text-xs whitespace-nowrap transition-all cursor-pointer ${
-              filter === "authored" 
-                ? "bg-white text-black shadow-xs" 
-                : "text-zinc-400 hover:text-white"
-            }`}
+        {/* Filter bar */}
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <Search
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-subtle)] pointer-events-none"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter by name or topic…"
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-subtle)] outline-none focus:border-[var(--border-strong)]"
+            />
+          </div>
+
+          <select
+            value={languageFilter}
+            onChange={(e) => setLanguageFilter(e.target.value)}
+            aria-label="Filter by language"
+            className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--border-strong)] cursor-pointer"
           >
-            Authored ({authoredRepos.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("forks")}
-            className={`px-2.5 sm:px-3 py-1 rounded-md font-medium text-xs whitespace-nowrap transition-all cursor-pointer ${
-              filter === "forks" 
-                ? "bg-white text-black shadow-xs" 
-                : "text-zinc-400 hover:text-white"
-            }`}
+            <option value="all">All languages</option>
+            {availableLanguages.map((lang) => (
+              <option key={lang} value={lang}>
+                {lang}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortKey)}
+            aria-label="Sort repositories"
+            className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs font-mono text-[var(--ink)] outline-none focus:border-[var(--border-strong)] cursor-pointer"
           >
-            Forks ({forkedRepos.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("all")}
-            className={`px-2.5 sm:px-3 py-1 rounded-md font-medium text-xs whitespace-nowrap transition-all cursor-pointer ${
-              filter === "all" 
-                ? "bg-white text-black shadow-xs" 
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            All ({repos.length})
-          </button>
+            <option value="impact">Sort: Impact score</option>
+            <option value="stars">Sort: Stars</option>
+            <option value="pushed">Sort: Recently pushed</option>
+            <option value="forks">Sort: Forks</option>
+            <option value="size">Sort: Size (KB)</option>
+          </select>
+
+          <div className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 ml-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              title="Grid view"
+              aria-label="Grid view"
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-[4px] cursor-pointer ${
+                viewMode === "grid"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <LayoutGrid size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              title="Table view"
+              aria-label="Table view"
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-[4px] cursor-pointer ${
+                viewMode === "table"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                  : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <List size={13} />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Grid */}
-      {sorted.length === 0 ? (
-        <div className="p-8 text-center rounded-xl border border-white/10 bg-white/[0.02] text-zinc-500 text-xs">
-          No repositories found in this category.
+      {/* Results */}
+      {displayed.length === 0 ? (
+        <div className="editorial-panel rounded-lg p-10 text-center text-sm text-[var(--ink-subtle)]">
+          No repositories match the current filters.
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5">
-          {sorted.map((repo) => {
-            const pushDateFormatted = repo.pushed_at 
-              ? new Date(repo.pushed_at).toLocaleDateString("en-US", { month: "short", year: "numeric" })
-              : null;
-
-            return (
-              <a 
-                key={repo.id} 
-                href={repo.html_url} 
-                target="_blank" 
-                rel="noreferrer"
-                className="block group h-full"
-              >
-                <GlassCard className="h-full p-4 sm:p-5 flex flex-col justify-between border-white/10 group-hover:border-white/25 transition-all duration-200">
-                  <div>
-                    {/* Header */}
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-semibold text-white group-hover:text-blue-400 transition-colors truncate text-sm">
-                          {repo.name}
-                        </span>
+      ) : viewMode === "grid" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {displayed.map((repo) => (
+            <article
+              key={repo.id}
+              className="editorial-panel rounded-lg p-4 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+            >
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <a
+                      href={repo.html_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent)] transition-colors truncate block"
+                    >
+                      {repo.name}
+                    </a>
+                    {(repo.fork || repo.archived) && (
+                      <div className="flex items-center gap-1.5 mt-1">
                         {repo.fork && (
-                          <span className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--ink-subtle)]">
                             fork
                           </span>
                         )}
+                        {repo.archived && (
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--ink-subtle)]">
+                            archived
+                          </span>
+                        )}
                       </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => copyCloneCmd(e, repo)}
-                          title="Copy git clone command"
-                          className="flex items-center justify-center w-7 h-7 rounded text-zinc-500 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                        >
-                          {clonedId === repo.id ? (
-                            <Check size={13} className="text-emerald-400" />
-                          ) : (
-                            <Terminal size={13} />
-                          )}
-                        </button>
-                        <span className="flex items-center justify-center w-6 h-6 text-zinc-500 group-hover:text-white transition-colors">
-                          <ExternalLink size={13} />
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Description */}
-                    <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed mb-3 sm:mb-4">
-                      {repo.description || "No description provided."}
-                    </p>
+                    )}
                   </div>
 
-                  {/* Footer Meta */}
-                  <div className="pt-2.5 sm:pt-3 border-t border-white/10 space-y-1.5 sm:space-y-2">
-                    <div className="flex items-center justify-between text-xs text-zinc-400 font-mono">
-                      <div className="flex items-center gap-3">
-                        <span className="flex items-center gap-1 text-zinc-300">
-                          <Star size={12} className="text-yellow-400" />
-                          <span>{repo.stargazers_count}</span>
-                        </span>
-                        <span className="flex items-center gap-1 text-zinc-300">
-                          <GitFork size={12} className="text-blue-400" />
-                          <span>{repo.forks_count}</span>
-                        </span>
-                      </div>
-
-                      {repo.language && (
-                        <div className="flex items-center gap-1.5">
-                          <span 
-                            className="w-2 h-2 rounded-full" 
-                            style={{ backgroundColor: LANGUAGE_COLORS[repo.language] || "#60a5fa" }} 
-                          />
-                          <span className="text-zinc-300 text-xs">{repo.language}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-zinc-500 pt-0.5">
-                      {repo.license?.spdx_id ? (
-                        <span className="flex items-center gap-1 text-emerald-400/80">
-                          <Scale size={11} /> {repo.license.spdx_id}
-                        </span>
+                  <div className="flex items-center gap-1 shrink-0 no-print">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInspectTarget({
+                          owner: repo.full_name?.split("/")[0] || owner,
+                          repo: repo.name,
+                          htmlUrl: repo.html_url,
+                        })
+                      }
+                      title="Inspect README and languages"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded text-[var(--ink-subtle)] hover:text-[var(--ink)] hover:bg-[var(--surface-muted)] cursor-pointer"
+                    >
+                      <BookOpen size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyClone(repo)}
+                      title="Copy git clone command"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded text-[var(--ink-subtle)] hover:text-[var(--ink)] hover:bg-[var(--surface-muted)] cursor-pointer"
+                    >
+                      {clonedId === repo.id ? (
+                        <Check size={13} className="text-[var(--positive)]" />
                       ) : (
-                        <span className="text-zinc-600">Unlicensed</span>
+                        <Terminal size={13} />
                       )}
-
-                      {pushDateFormatted && (
-                        <span className="flex items-center gap-1">
-                          <Calendar size={11} />
-                          {pushDateFormatted}
-                        </span>
-                      )}
-                    </div>
+                    </button>
+                    <a
+                      href={repo.html_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open on GitHub"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded text-[var(--ink-subtle)] hover:text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                    >
+                      <ExternalLink size={12} />
+                    </a>
                   </div>
-                </GlassCard>
-              </a>
-            );
-          })}
+                </div>
+
+                <p className="text-xs text-[var(--ink-muted)] line-clamp-2 leading-relaxed min-h-[2.5em]">
+                  {repo.description || "No description provided."}
+                </p>
+
+                {repo.topics && repo.topics.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {repo.topics.slice(0, 3).map((topic) => (
+                      <span
+                        key={topic}
+                        className="px-1.5 py-0.5 rounded bg-[var(--surface-muted)] font-mono text-[10px] text-[var(--ink-subtle)]"
+                      >
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="inline-flex items-center gap-1">
+                    <Star size={11} className="text-[var(--accent)]" />
+                    {formatCompactNumber(repo.stargazers_count)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <GitFork size={11} />
+                    {formatCompactNumber(repo.forks_count)}
+                  </span>
+                  {repo.language && (
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <span
+                        className="w-2 h-2 rounded-[2px] shrink-0"
+                        style={{ backgroundColor: getLanguageColor(repo.language) }}
+                      />
+                      <span className="truncate">{repo.language}</span>
+                    </span>
+                  )}
+                </div>
+
+                <span className="text-[10px] text-[var(--ink-subtle)] shrink-0">
+                  {repo.pushed_at ? formatRelativeTime(repo.pushed_at) : "—"}
+                </span>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="editorial-panel rounded-lg overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)] bg-[var(--surface-muted)]/50">
+                <th className="py-2.5 px-4 font-medium">Repository</th>
+                <th className="py-2.5 px-3 font-medium">Language</th>
+                <th className="py-2.5 px-3 font-medium text-right">Stars</th>
+                <th className="py-2.5 px-3 font-medium text-right">Forks</th>
+                <th className="py-2.5 px-3 font-medium text-right">Size</th>
+                <th className="py-2.5 px-3 font-medium">License</th>
+                <th className="py-2.5 px-3 font-medium text-right">Pushed</th>
+                <th className="py-2.5 px-4 font-medium text-right no-print">Inspect</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {displayed.map((repo) => (
+                <tr key={repo.id} className="hover:bg-[var(--surface-muted)]/40 transition-colors">
+                  <td className="py-2.5 px-4 max-w-[260px]">
+                    <a
+                      href={repo.html_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono font-medium text-[var(--ink)] hover:text-[var(--accent)] truncate block"
+                    >
+                      {repo.name}
+                    </a>
+                    {repo.description && (
+                      <div className="text-[11px] text-[var(--ink-subtle)] truncate mt-0.5">
+                        {repo.description}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 whitespace-nowrap">
+                    {repo.language ? (
+                      <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)] font-mono text-[11px]">
+                        <span
+                          className="w-2 h-2 rounded-[2px]"
+                          style={{ backgroundColor: getLanguageColor(repo.language) }}
+                        />
+                        {repo.language}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--ink-subtle)]">—</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--ink)]">
+                    {repo.stargazers_count.toLocaleString()}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--ink-muted)]">
+                    {repo.forks_count.toLocaleString()}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--ink-subtle)] whitespace-nowrap">
+                    {formatSize(repo.size)}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--ink-subtle)] whitespace-nowrap">
+                    {repo.license?.spdx_id && repo.license.spdx_id !== "NOASSERTION"
+                      ? repo.license.spdx_id
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-[11px] text-[var(--ink-subtle)] whitespace-nowrap">
+                    {repo.pushed_at ? formatRelativeTime(repo.pushed_at) : "—"}
+                  </td>
+                  <td className="py-2.5 px-4 text-right whitespace-nowrap no-print">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInspectTarget({
+                          owner: repo.full_name?.split("/")[0] || owner,
+                          repo: repo.name,
+                          htmlUrl: repo.html_url,
+                        })
+                      }
+                      className="font-mono text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      README
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
+
+      {filteredAndSorted.length > 9 && (
+        <div className="pt-1 no-print">
+          <button
+            type="button"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="h-9 px-4 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] font-mono text-xs text-[var(--ink)] transition-colors cursor-pointer"
+          >
+            {showAll
+              ? "Show fewer repositories"
+              : `Show all ${filteredAndSorted.length} repositories`}
+          </button>
+        </div>
+      )}
+
+      <RepoInspectorDrawer
+        target={inspectTarget}
+        onClose={() => setInspectTarget(null)}
+      />
     </section>
   );
 }

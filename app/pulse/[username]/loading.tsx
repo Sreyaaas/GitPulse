@@ -1,9 +1,13 @@
+import Navbar from "@/components/layout/Navbar";
 import LoadingSequence from "@/components/shared/LoadingSequence";
 
 export default function Loading() {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background">
-      <LoadingSequence />
-    </main>
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="flex-1">
+        <LoadingSequence />
+      </main>
+    </div>
   );
 }

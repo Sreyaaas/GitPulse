@@ -1,48 +1,26 @@
-"use client";
-
-import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
-
-const STEPS = [
-  "Analyzing repositories...",
-  "Understanding coding habits...",
-  "Calculating language distribution...",
-  "Finding standout projects...",
-  "Generating Git Pulse..."
-];
-
 export default function LoadingSequence() {
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setIndex((prev) => (prev < STEPS.length - 1 ? prev + 1 : prev));
-    }, 1500);
-    return () => clearInterval(timer);
-  }, []);
-
   return (
-    <div className="flex flex-col items-center justify-center space-y-8">
-      <div className="w-64 h-px bg-white/10 relative overflow-hidden">
-        <motion.div 
-          className="absolute inset-0 bg-white"
-          initial={{ x: "-100%" }}
-          animate={{ x: "0%" }}
-          transition={{ duration: 8, ease: "linear" }}
-        />
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-20 space-y-6 animate-pulse">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-[var(--border)]">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="h-3 w-40 rounded bg-[var(--surface-muted)]" />
+          <div className="flex items-center gap-4">
+            <div className="w-20 h-20 rounded-lg bg-[var(--surface-muted)]" />
+            <div className="space-y-2.5 flex-1">
+              <div className="h-8 w-56 rounded bg-[var(--surface-muted)]" />
+              <div className="h-3.5 w-72 max-w-full rounded bg-[var(--surface-muted)]" />
+            </div>
+          </div>
+          <div className="h-4 w-4/5 rounded bg-[var(--surface-muted)]" />
+        </div>
+        <div className="lg:col-span-5 h-64 rounded-lg border border-[var(--border)] bg-[var(--surface)]" />
       </div>
-      <div className="h-6 overflow-hidden">
-        <AnimatePresence mode="wait">
-          <motion.p
-            key={index}
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -20, opacity: 0 }}
-            className="text-zinc-500 text-sm font-medium tracking-widest uppercase text-center"
-          >
-            {STEPS[index]}
-          </motion.p>
-        </AnimatePresence>
+
+      <div className="h-24 rounded-lg border border-[var(--border)] bg-[var(--surface)]" />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-6 h-72 rounded-lg border border-[var(--border)] bg-[var(--surface)]" />
+        <div className="lg:col-span-6 h-72 rounded-lg border border-[var(--border)] bg-[var(--surface)]" />
       </div>
     </div>
   );

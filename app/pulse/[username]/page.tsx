@@ -1,66 +1,93 @@
+import type { Metadata } from "next";
 import { getGitHubData } from "@/lib/github/api";
 import { calculateLanguages } from "@/lib/github/language";
 import { generateInsights } from "@/lib/github/parser";
 import ProfileHeader from "@/components/pulse/ProfileHeader";
 import SignalsMatrix from "@/components/pulse/SignalsMatrix";
+import ActivityRhythm from "@/components/pulse/ActivityRhythm";
 import SkillDNA from "@/components/pulse/SkillDNA";
 import RepositorySection from "@/components/pulse/RepositorySection";
 import RecentActivity from "@/components/pulse/RecentActivity";
 import ExportCard from "@/components/pulse/ExportCard";
 import PulseNavbar from "@/components/pulse/PulseNavbar";
+import RecentTracker from "@/components/pulse/RecentTracker";
 import ErrorState from "@/components/pulse/ErrorState";
+import Footer from "@/components/layout/Footer";
 
 interface Props {
-  params: Promise<{ username: string }> | { username: string };
+  params: Promise<{ username: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { username } = await params;
+  const decoded = decodeURIComponent(username);
+  return {
+    title: `@${decoded} — Developer Dossier`,
+    description: `GitPulse engineering dossier for @${decoded}: transparent 5-axis score, repository hygiene audit, activity cadence, and embeddable README cards.`,
+  };
 }
 
 export default async function PulsePage({ params }: Props) {
-  const resolvedParams = await Promise.resolve(params);
-  const username = resolvedParams.username;
-  
-  // Production-grade data fetch with caching
-  const userData = await getGitHubData(username);
+  const { username } = await params;
+  const decoded = decodeURIComponent(username);
 
-  // If user is not found or rate-limited, display ErrorState
-  if (!userData) {
-    return <ErrorState username={username} />;
+  const result = await getGitHubData(decoded);
+
+  if (!result.ok) {
+    return (
+      <ErrorState
+        username={decoded}
+        reason={result.reason}
+        message={result.message}
+        resetAt={result.resetAt}
+      />
+    );
   }
 
-  const { user, repos, events } = userData;
+  const { user, repos, events, isPartialRepoSample } = result.data;
   const languages = calculateLanguages(repos);
   const insights = generateInsights(user, repos, events);
 
   return (
-    <main className="min-h-screen bg-background text-white selection:bg-white/20 pb-20">
+    <div className="min-h-screen flex flex-col">
       <PulseNavbar githubUrl={user.html_url} username={user.login} />
-      
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-20 sm:pt-24">
-        {/* 1. Executive Dossier Header */}
-        <ProfileHeader user={user} insights={insights} />
-        
-        {/* 2. Four Core Signals Matrix */}
+      <RecentTracker
+        login={user.login}
+        name={user.name}
+        avatarUrl={user.avatar_url}
+        score={insights.healthScore}
+        grade={insights.grade}
+        archetype={insights.archetype}
+      />
+
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16 space-y-6 sm:space-y-8">
+        {/* 1. Asymmetric Masthead + Transparent 5-Axis Score Ledger */}
+        <ProfileHeader
+          user={user}
+          insights={insights}
+          isPartialRepoSample={isPartialRepoSample}
+        />
+
+        {/* 2. Key Metrics Strip */}
         <SignalsMatrix insights={insights} />
 
-        {/* 3. Skill DNA & Tooling Ecosystem */}
-        <SkillDNA 
-          languages={languages} 
-          techStack={insights.techStack} 
-          licenses={insights.licenses} 
-        />
+        {/* 3. Language Footprint + Archetype & Hygiene Audit */}
+        <SkillDNA languages={languages} insights={insights} />
 
-        {/* 4. Flagship Repositories (Authored vs Forks) */}
-        <RepositorySection repos={repos} />
+        {/* 4. Public Activity Cadence */}
+        <ActivityRhythm activity={insights.activity} />
 
-        {/* 5. Real Public Activity Stream */}
+        {/* 5. Interactive Repository Explorer + Live README Inspector */}
+        <RepositorySection repos={repos} owner={user.login} />
+
+        {/* 6. Filterable Event Stream */}
         <RecentActivity events={insights.recentEvents} />
 
-        {/* 6. Recruiter & Peer Export Card */}
-        <ExportCard 
-          user={user} 
-          insights={insights} 
-          languages={languages} 
-        />
-      </div>
-    </main>
+        {/* 7. Export & Embed Studio (README SVG Card, Badge, Markdown, JSON, Print PDF) */}
+        <ExportCard user={user} insights={insights} languages={languages} />
+      </main>
+
+      <Footer />
+    </div>
   );
 }
