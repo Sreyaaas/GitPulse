@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useSyncExternalStore } from "react";
-import { ArrowRight, GitCompareArrows, Loader2, Clock, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { parseGitHubInput } from "@/lib/github/utils";
@@ -13,14 +13,8 @@ import {
 
 const emptySubscribe = () => () => {};
 
-const STARTER_PROFILES = [
-  { name: "torvalds", role: "Linux / Git" },
-  { name: "antfu", role: "Vue / Vite" },
-  { name: "shadcn", role: "UI systems" },
-  { name: "sindresorhus", role: "OSS tools" },
-];
-
-const SAMPLE_PAIRS = [
+const QUICK_USERS = ["torvalds", "antfu", "shadcn", "sindresorhus"];
+const QUICK_PAIRS = [
   { a: "torvalds", b: "antfu" },
   { a: "shadcn", b: "leerob" },
 ];
@@ -39,6 +33,7 @@ export default function SearchInput() {
   );
 
   const recent: RecentProfileEntry[] = cleared ? [] : JSON.parse(storedJson);
+  const parsedPreview = parseGitHubInput(input);
 
   const handleAnalyze = (raw?: string) => {
     const value = (raw ?? input).trim();
@@ -46,7 +41,7 @@ export default function SearchInput() {
 
     const parsed = parseGitHubInput(value);
     if (parsed.type === "invalid") {
-      setError("Enter a valid GitHub handle, profile URL, or two handles like \"a vs b\".");
+      setError("Enter a valid GitHub handle, profile URL, or \"userA vs userB\".");
       return;
     }
 
@@ -66,20 +61,15 @@ export default function SearchInput() {
     handleAnalyze();
   };
 
-  const handleClearRecent = () => {
-    clearRecentProfiles();
-    setCleared(true);
-  };
-
   return (
-    <div className="w-full max-w-2xl space-y-5 mt-9">
+    <div className="w-full max-w-2xl space-y-5 mt-5">
       <form onSubmit={onSubmit} className="space-y-2">
         <label htmlFor="github-input" className="sr-only">
-          GitHub username, profile URL, or comparison query
+          GitHub username, URL, or comparison query
         </label>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <div className="flex-1 flex items-center bg-[var(--surface)] border border-[var(--border-strong)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded-md transition-colors">
-            <span className="pl-3.5 pr-1 font-mono text-xs text-[var(--ink-subtle)] select-none shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch gap-2">
+          <div className="flex-1 flex items-center bg-[var(--bg)] border border-[var(--border-strong)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] rounded">
+            <span className="pl-3 pr-0.5 font-mono text-xs text-[var(--ink-subtle)] select-none shrink-0">
               github.com/
             </span>
             <input
@@ -96,73 +86,63 @@ export default function SearchInput() {
               autoComplete="off"
               spellCheck="false"
               placeholder="username or a vs b"
-              className="w-full bg-transparent py-3 pr-3 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--ink-subtle)] outline-none disabled:opacity-50"
+              className="w-full bg-transparent py-2.5 pr-3 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--ink-subtle)] outline-none disabled:opacity-50"
             />
           </div>
 
           <button
             type="submit"
             disabled={isLoading || !input.trim()}
-            className="inline-flex items-center justify-center gap-2 bg-[var(--ink)] text-[var(--bg)] hover:opacity-90 px-5 py-3 rounded-md text-sm font-medium transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 bg-[var(--ink)] text-[var(--bg)] hover:opacity-90 px-4 py-2.5 rounded text-sm font-medium transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
           >
             {isLoading ? (
               <>
-                <Loader2 size={15} className="animate-spin" />
-                <span>Generating…</span>
+                <Loader2 size={14} className="animate-spin" />
+                <span>Loading…</span>
               </>
-            ) : parseGitHubInput(input).type === "compare" ? (
-              <>
-                <GitCompareArrows size={15} />
-                <span>Compare</span>
-              </>
+            ) : parsedPreview.type === "compare" ? (
+              <span>Compare</span>
             ) : (
-              <>
-                <span>Open dossier</span>
-                <ArrowRight size={15} />
-              </>
+              <span>Inspect</span>
             )}
           </button>
         </div>
 
         {error && (
-          <p className="text-xs text-[var(--accent)] font-medium" role="alert">
+          <p className="text-xs text-[#b42318] dark:text-[#f87171]" role="alert">
             {error}
           </p>
         )}
       </form>
 
-      {/* Starter profiles + Compare pairs */}
-      <div className="flex flex-col gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-subtle)] mr-1">
-            Try
-          </span>
-          {STARTER_PROFILES.map((starter) => (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--ink-subtle)]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>Examples:</span>
+          {QUICK_USERS.map((u) => (
             <button
-              key={starter.name}
+              key={u}
               type="button"
               disabled={isLoading}
               onClick={() => {
-                setInput(starter.name);
-                handleAnalyze(starter.name);
+                setInput(u);
+                handleAnalyze(u);
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-50"
+              className="font-mono text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer disabled:opacity-50"
             >
-              <span className="font-mono font-medium">@{starter.name}</span>
-              <span className="text-[var(--ink-subtle)] hidden sm:inline">
-                {starter.role}
-              </span>
+              {u}
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--ink-subtle)]">
-          <span className="font-mono uppercase tracking-[0.08em]">Compare</span>
-          {SAMPLE_PAIRS.map((pair) => (
+        <span className="text-[var(--border-strong)] hidden sm:inline">|</span>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>Compare:</span>
+          {QUICK_PAIRS.map((pair) => (
             <Link
               key={`${pair.a}-${pair.b}`}
               href={`/compare?a=${pair.a}&b=${pair.b}`}
-              className="inline-flex items-center gap-1 font-mono text-[var(--ink-muted)] hover:text-[var(--accent)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors"
+              className="font-mono text-[var(--ink-muted)] hover:text-[var(--accent)] hover:underline underline-offset-4"
             >
               {pair.a} vs {pair.b}
             </Link>
@@ -170,36 +150,45 @@ export default function SearchInput() {
         </div>
       </div>
 
-      {/* Recent lookups from localStorage */}
+      {/* Recent lookups as compact table rows */}
       {recent.length > 0 && (
-        <div className="pt-4 border-t border-[var(--border)]">
-          <div className="flex items-center justify-between mb-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
-              <Clock size={12} />
-              Recent dossiers
-            </span>
+        <div className="pt-2">
+          <div className="flex items-center justify-between mb-1.5">
+            <h2 className="text-xs font-medium text-[var(--ink-muted)]">
+              Recent lookups
+            </h2>
             <button
               type="button"
-              onClick={handleClearRecent}
-              className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-subtle)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+              onClick={() => {
+                clearRecentProfiles();
+                setCleared(true);
+              }}
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-subtle)] hover:text-[var(--ink)] cursor-pointer"
             >
               <X size={11} />
               Clear
             </button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="border border-[var(--border)] rounded-md overflow-hidden divide-y divide-[var(--border)]">
             {recent.map((item) => (
               <Link
                 key={item.login}
                 href={`/pulse/${encodeURIComponent(item.login)}`}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-muted)]/60 hover:bg-[var(--surface)] hover:border-[var(--border-strong)] transition-colors text-xs"
+                className="flex items-center justify-between gap-4 px-3.5 py-2 text-xs hover:bg-[var(--surface-muted)] transition-colors"
               >
-                <span className="font-mono font-medium text-[var(--ink)]">
-                  @{item.login}
-                </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="font-mono font-medium text-[var(--accent)]">
+                    @{item.login}
+                  </span>
+                  {item.archetype && (
+                    <span className="text-[var(--ink-subtle)] truncate hidden sm:inline">
+                      {item.archetype}
+                    </span>
+                  )}
+                </div>
                 {typeof item.score === "number" && (
-                  <span className="font-mono text-[11px] text-[var(--ink-subtle)] tabular-nums">
-                    {item.score}
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums shrink-0">
+                    {item.score}/100 ({item.grade})
                   </span>
                 )}
               </Link>

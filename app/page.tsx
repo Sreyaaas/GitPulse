@@ -3,33 +3,41 @@ import Footer from "@/components/layout/Footer";
 import Hero from "@/components/landing/Hero";
 import SearchInput from "@/components/landing/SearchInput";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 
-const LEDGER_ITEMS = [
+const ROUTES = [
   {
-    index: "01",
-    title: "Transparent 5-axis index",
-    detail:
-      "Every point is accounted for across Activity, Original Impact, Originality, Repo Hygiene, and Community Tenure. No opaque AI scores.",
+    route: "/pulse/:username",
+    type: "Page",
+    description: "Score breakdown, repo hygiene, language share (by count or KB), event cadence, README inspector.",
   },
   {
-    index: "02",
-    title: "Honest cadence & hygiene",
-    detail:
-      "Real weekday and UTC hour distributions from public events, paired with license coverage, description quality, and topic tagging audits.",
+    route: "/compare?a=&b=",
+    type: "Page",
+    description: "Head-to-head comparison table, dual 5-axis score bars, language and topic overlap.",
   },
   {
-    index: "03",
-    title: "Interactive repository explorer",
-    detail:
-      "Filter authored vs forked vs archived repos, toggle grid or table view, sort by weighted impact, and inspect live README excerpts inline.",
+    route: "/api/card/:username",
+    type: "SVG",
+    description: "Embeddable 640×220 README summary card. Accepts ?theme=light or ?theme=dark.",
   },
   {
-    index: "04",
-    title: "Compare & embed anywhere",
-    detail:
-      "Stack two engineers side by side at /compare, export clean Markdown or printable PDFs, and embed live SVG cards directly in a GitHub README.",
+    route: "/api/badge/:username",
+    type: "SVG",
+    description: "Compact shields-style score badge for profile READMEs. Accepts ?theme=light or ?theme=dark.",
   },
+  {
+    route: "/api/repo/:owner/:repo",
+    type: "JSON",
+    description: "Byte-level language shares, license, topics, and raw README excerpt for a repository.",
+  },
+];
+
+const SCORING_WEIGHTS = [
+  { axis: "Activity & Recency", max: 25, rule: "Most recent push date, event volume, 90-day active repo share." },
+  { axis: "Original Impact", max: 25, rule: "Log-scaled stars (18) and forks received (7) on non-forked repos." },
+  { axis: "Originality & Output", max: 20, rule: "Authored-to-fork ratio (10) and count of original repos (10)." },
+  { axis: "Repo Hygiene", max: 15, rule: "Description coverage, SPDX licenses, topics, non-archived ratio." },
+  { axis: "Community & Tenure", max: 15, rule: "Log-scaled followers (9) and account age up to 10 years (6)." },
 ];
 
 export default function LandingPage() {
@@ -37,52 +45,79 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-20">
-        <Hero />
-        <SearchInput />
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-16 space-y-12">
+        <section>
+          <Hero />
+          <SearchInput />
+        </section>
 
-        {/* Editorial Capabilities Ledger */}
-        <section
-          className="mt-20 sm:mt-28 border-t border-[var(--border)] pt-10"
-          aria-labelledby="capabilities-heading"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-8">
-            <h2
-              id="capabilities-heading"
-              className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-subtle)]"
-            >
-              What&apos;s inside each dossier
-            </h2>
-            <Link
-              href="/pulse/sreyaaas"
-              className="inline-flex items-center gap-1 text-xs font-mono text-[var(--ink-muted)] hover:text-[var(--accent)] transition-colors"
-            >
-              <span>View live example (@sreyaaas)</span>
-              <ArrowUpRight size={13} />
-            </Link>
+        {/* Reference tables: honest product documentation instead of marketing cards */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 border-t border-[var(--border)]">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="text-sm font-semibold text-[var(--ink)]">Routes & SVG embeds</h2>
+              <Link
+                href="/pulse/sreyaaas"
+                className="font-mono text-xs text-[var(--accent)] hover:underline underline-offset-4"
+              >
+                Sample: /pulse/sreyaaas
+              </Link>
+            </div>
+            <div className="border border-[var(--border)] rounded-md overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[var(--surface-muted)] border-b border-[var(--border)] text-[var(--ink-muted)]">
+                    <th className="py-2 px-3 font-medium">Endpoint</th>
+                    <th className="py-2 px-3 font-medium">Type</th>
+                    <th className="py-2 px-3 font-medium">Output</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {ROUTES.map((r) => (
+                    <tr key={r.route}>
+                      <td className="py-2.5 px-3 font-mono text-[11.5px] text-[var(--ink)] whitespace-nowrap">
+                        {r.route}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--ink-subtle)] whitespace-nowrap">
+                        {r.type}
+                      </td>
+                      <td className="py-2.5 px-3 text-[var(--ink-muted)] leading-relaxed">
+                        {r.description}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 border-t border-[var(--border)]">
-            {LEDGER_ITEMS.map((item, idx) => (
-              <div
-                key={item.index}
-                className={`py-7 ${
-                  idx % 2 === 0 ? "md:pr-10 md:border-r md:border-[var(--border)]" : "md:pl-10"
-                } border-b border-[var(--border)] flex gap-5`}
-              >
-                <span className="font-mono text-xs text-[var(--accent)] font-semibold pt-0.5 tabular-nums shrink-0">
-                  {item.index}
-                </span>
-                <div className="space-y-1.5">
-                  <h3 className="text-[15px] font-semibold text-[var(--ink)] tracking-tight">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-                    {item.detail}
-                  </p>
-                </div>
-              </div>
-            ))}
+          <div className="lg:col-span-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[var(--ink)]">Index scoring weights (100 pts)</h2>
+            <div className="border border-[var(--border)] rounded-md overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[var(--surface-muted)] border-b border-[var(--border)] text-[var(--ink-muted)]">
+                    <th className="py-2 px-3 font-medium">Dimension</th>
+                    <th className="py-2 px-3 font-medium text-right">Max</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {SCORING_WEIGHTS.map((row) => (
+                    <tr key={row.axis}>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-[var(--ink)]">{row.axis}</div>
+                        <div className="text-[11px] text-[var(--ink-subtle)] mt-0.5 leading-snug">
+                          {row.rule}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--ink)] align-top">
+                        {row.max}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </main>
