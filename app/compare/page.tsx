@@ -72,16 +72,12 @@ export default async function ComparePage({ searchParams }: Props) {
       <Navbar />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-20 space-y-8">
-        <div className="space-y-2 max-w-2xl">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-subtle)]">
-            <span className="w-2 h-2 rounded-[2px] bg-[var(--accent)]" aria-hidden="true" />
-            <span>Head-to-head comparison</span>
-          </div>
-          <h1 className="font-serif text-3xl sm:text-5xl font-normal tracking-[-0.02em] text-[var(--ink)]">
-            Compare two GitHub dossiers.
+        <div className="space-y-1.5 max-w-2xl">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
+            Compare two GitHub profiles
           </h1>
           <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-            Evaluate public output, repository hygiene, language overlap, and transparent 5-axis scores side by side.
+            Compare index scores, public output, repo hygiene, languages, and topic overlap side by side.
           </p>
         </div>
 
@@ -89,8 +85,8 @@ export default async function ComparePage({ searchParams }: Props) {
 
         {/* Partial / Error Feedback */}
         {hasBoth && (!resA?.ok || !resB?.ok) && (
-          <div className="editorial-panel rounded-lg p-6 space-y-2 text-sm">
-            <div className="flex items-center gap-2 font-mono text-xs text-[var(--accent)] uppercase tracking-[0.08em]">
+          <div className="spec-panel rounded-md p-5 space-y-2 text-sm">
+            <div className="flex items-center gap-2 font-mono text-xs text-[var(--ink-subtle)] uppercase tracking-[0.06em]">
               <AlertTriangle size={14} />
               <span>Could not complete comparison</span>
             </div>
@@ -115,22 +111,22 @@ export default async function ComparePage({ searchParams }: Props) {
               {[left, right].map((side, idx) => (
                 <div
                   key={side.user.login}
-                  className="editorial-panel rounded-lg p-5 flex items-center justify-between gap-4"
+                  className="spec-panel rounded-md p-4 flex items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="relative w-14 h-14 rounded-lg border border-[var(--border-strong)] overflow-hidden shrink-0 bg-[var(--surface-muted)]">
+                    <div className="relative w-12 h-12 rounded-md border border-[var(--border-strong)] overflow-hidden shrink-0 bg-[var(--surface-muted)]">
                       <Image
                         src={side.user.avatar_url}
                         alt={side.user.login}
                         fill
-                        sizes="56px"
+                        sizes="48px"
                         className="object-cover"
                       />
                     </div>
                     <div className="min-w-0">
                       <Link
                         href={`/pulse/${encodeURIComponent(side.user.login)}`}
-                        className="font-serif text-2xl font-normal text-[var(--ink)] hover:text-[var(--accent)] transition-colors truncate block leading-tight"
+                        className="text-base font-semibold text-[var(--ink)] hover:text-[var(--accent)] truncate block leading-tight"
                       >
                         {side.user.name || side.user.login}
                       </Link>
@@ -161,7 +157,7 @@ export default async function ComparePage({ searchParams }: Props) {
             </section>
 
             {/* 5-Axis Score Duel */}
-            <section className="editorial-panel rounded-lg p-5 sm:p-6 space-y-5">
+            <section className="spec-panel rounded-md p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
                   5-Axis Index Breakdown
@@ -217,7 +213,7 @@ export default async function ComparePage({ searchParams }: Props) {
             </section>
 
             {/* Metrics Ledger Table */}
-            <section className="editorial-panel rounded-lg overflow-x-auto">
+            <section className="spec-panel rounded-md overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]/50 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
@@ -334,7 +330,7 @@ export default async function ComparePage({ searchParams }: Props) {
               {[left, right].map((side) => {
                 const total = side.languages.reduce((s, l) => s + l.percentage, 0) || 1;
                 return (
-                  <div key={side.user.login} className="editorial-panel rounded-lg p-5 space-y-3">
+                  <div key={side.user.login} className="spec-panel rounded-md p-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
                         @{side.user.login} stack
@@ -380,7 +376,7 @@ export default async function ComparePage({ searchParams }: Props) {
             </section>
 
             {(sharedLanguages.length > 0 || sharedTopics.length > 0) && (
-              <section className="editorial-panel rounded-lg p-5 space-y-3">
+              <section className="spec-panel rounded-md p-5 space-y-3">
                 <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
                   Overlap & shared ground
                 </div>

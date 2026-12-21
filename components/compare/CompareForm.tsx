@@ -52,7 +52,7 @@ export default function CompareForm({
   };
 
   return (
-    <div className="editorial-panel rounded-lg p-5 sm:p-6 space-y-4">
+    <div className="spec-panel rounded-md p-5 space-y-4">
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
           <div className="flex-1 flex items-center bg-[var(--bg)] border border-[var(--border-strong)] focus-within:border-[var(--accent)] rounded-md px-3">
