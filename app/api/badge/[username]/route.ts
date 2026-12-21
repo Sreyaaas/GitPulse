@@ -10,22 +10,22 @@ function renderBadgeSvg(label: string, value: string, accent: string, dark: bool
   const safeValue = escapeXml(value);
 
   const labelWidth = Math.max(66, Math.round(label.length * 6.8 + 20));
-  const valueWidth = Math.max(70, Math.round(value.length * 6.6 + 22));
+  const valueWidth = Math.max(76, Math.round(value.length * 6.6 + 22));
   const totalWidth = labelWidth + valueWidth;
 
-  const leftBg = dark ? "#161618" : "#141413";
-  const leftText = "#F6F5F1";
-  const rightBg = dark ? "#232327" : "#F6F5F1";
-  const rightText = dark ? "#F4F4F2" : "#141413";
-  const border = dark ? "#323236" : "#D6D3CB";
+  const leftBg = dark ? "#161B22" : "#16181D";
+  const leftText = "#F6F7F9";
+  const rightBg = dark ? "#0D1117" : "#FFFFFF";
+  const rightText = dark ? "#E6EDF3" : "#16181D";
+  const border = dark ? "#2B333D" : "#D0D7DE";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="24" viewBox="0 0 ${totalWidth} 24" role="img" aria-label="${safeLabel}: ${safeValue}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="22" viewBox="0 0 ${totalWidth} 22" role="img" aria-label="${safeLabel}: ${safeValue}">
   <title>${safeLabel}: ${safeValue}</title>
-  <rect x="0.5" y="0.5" width="${totalWidth - 1}" height="23" rx="4" fill="${rightBg}" stroke="${border}"/>
-  <path d="M4.5 0.5H${labelWidth}V23.5H4.5C2.29 23.5 0.5 21.71 0.5 19.5V4.5C0.5 2.29 2.29 0.5 4.5 0.5Z" fill="${leftBg}"/>
-  <rect x="${labelWidth}" y="0.5" width="2.5" height="23" fill="${accent}"/>
-  <text x="${labelWidth / 2}" y="16" text-anchor="middle" fill="${leftText}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" letter-spacing="0.02em">${safeLabel}</text>
-  <text x="${labelWidth + valueWidth / 2 + 1}" y="16" text-anchor="middle" fill="${rightText}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">${safeValue}</text>
+  <rect x="0.5" y="0.5" width="${totalWidth - 1}" height="21" rx="3" fill="${rightBg}" stroke="${border}"/>
+  <path d="M3.5 0.5H${labelWidth}V21.5H3.5C1.84 21.5 0.5 20.16 0.5 18.5V3.5C0.5 1.84 1.84 0.5 3.5 0.5Z" fill="${leftBg}"/>
+  <rect x="${labelWidth}" y="0.5" width="2" height="21" fill="${accent}"/>
+  <text x="${labelWidth / 2}" y="14.5" text-anchor="middle" fill="${leftText}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="500">${safeLabel}</text>
+  <text x="${labelWidth + valueWidth / 2 + 1}" y="14.5" text-anchor="middle" fill="${rightText}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="500">${safeValue}</text>
 </svg>`;
 }
 
@@ -34,20 +34,19 @@ export async function GET(
   context: { params: Promise<{ username: string }> }
 ) {
   const { username } = await context.params;
-  const theme = request.nextUrl.searchParams.get("theme") === "dark" ? "dark" : "light";
-  const dark = theme === "dark";
-  const accent = dark ? "#E05D42" : "#C84B31";
+  const dark = request.nextUrl.searchParams.get("theme") === "dark";
+  const accent = dark ? "#58A6FF" : "#0B57D0";
 
   const result = await getGitHubData(username);
 
   if (!result.ok) {
     const label = result.reason === "rate_limited" ? "rate limited" : "unavailable";
-    const svg = renderBadgeSvg("gitpulse", label, "#71717A", dark);
+    const svg = renderBadgeSvg("gitpulse", label, "#697381", dark);
     return new Response(svg, {
-      status: result.reason === "not_found" ? 404 : 200,
+      status: 200,
       headers: {
         "Content-Type": "image/svg+xml; charset=utf-8",
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       },
     });
   }

@@ -7,14 +7,14 @@ import { escapeXml, formatCompactNumber, truncate } from "@/lib/github/utils";
 export const runtime = "nodejs";
 
 function renderErrorCard(message: string, dark: boolean): string {
-  const bg = dark ? "#0E0E10" : "#F6F5F1";
-  const border = dark ? "#27272A" : "#DCD9D0";
-  const ink = dark ? "#F2F1ED" : "#141413";
-  const muted = dark ? "#9A9891" : "#57534E";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="120" viewBox="0 0 640 120">
-  <rect x="0.5" y="0.5" width="639" height="119" rx="10" fill="${bg}" stroke="${border}"/>
-  <text x="28" y="54" fill="${ink}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="600">GitPulse Dossier</text>
-  <text x="28" y="80" fill="${muted}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">${escapeXml(message)}</text>
+  const bg = dark ? "#0D1117" : "#FFFFFF";
+  const border = dark ? "#2B333D" : "#E1E4E8";
+  const ink = dark ? "#E6EDF3" : "#16181D";
+  const muted = dark ? "#9AA4B2" : "#4D5562";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="108" viewBox="0 0 640 108">
+  <rect x="0.5" y="0.5" width="639" height="107" rx="6" fill="${bg}" stroke="${border}"/>
+  <text x="24" y="46" fill="${ink}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="600">GitPulse</text>
+  <text x="24" y="70" fill="${muted}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">${escapeXml(truncate(message, 74))}</text>
 </svg>`;
 }
 
@@ -28,10 +28,10 @@ export async function GET(
   const result = await getGitHubData(username);
   if (!result.ok) {
     return new Response(renderErrorCard(result.message, dark), {
-      status: result.reason === "not_found" ? 404 : 200,
+      status: 200,
       headers: {
         "Content-Type": "image/svg+xml; charset=utf-8",
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       },
     });
   }
@@ -40,14 +40,14 @@ export async function GET(
   const insights = generateInsights(user, repos, events);
   const languages = calculateLanguages(repos).slice(0, 5);
 
-  const bg = dark ? "#0E0E10" : "#F6F5F1";
-  const surface = dark ? "#161619" : "#FFFFFF";
-  const border = dark ? "#27272A" : "#DCD9D0";
-  const ink = dark ? "#F2F1ED" : "#141413";
-  const muted = dark ? "#9A9891" : "#57534E";
-  const subtle = dark ? "#6E6C66" : "#78716C";
-  const accent = dark ? "#E05D42" : "#C84B31";
-  const track = dark ? "#27272A" : "#E6E3DC";
+  const bg = dark ? "#0D1117" : "#FFFFFF";
+  const panel = dark ? "#161B22" : "#F6F7F9";
+  const border = dark ? "#2B333D" : "#E1E4E8";
+  const ink = dark ? "#E6EDF3" : "#16181D";
+  const muted = dark ? "#9AA4B2" : "#4D5562";
+  const subtle = dark ? "#7D8794" : "#697381";
+  const accent = dark ? "#58A6FF" : "#0B57D0";
+  const track = dark ? "#262E38" : "#E6E9EE";
 
   const displayName = escapeXml(truncate(user.name || user.login, 28));
   const handle = escapeXml(`@${user.login}`);
@@ -57,89 +57,92 @@ export async function GET(
       ? "Dormant"
       : insights.lastActiveDaysAgo === 0
       ? "Active today"
-      : `${insights.lastActiveDaysAgo}d ago`;
+      : `Pushed ${insights.lastActiveDaysAgo}d ago`;
 
-  // Language stacked bar (width 244)
-  const barW = 244;
+  const barW = 280;
   const totalPct = languages.reduce((s, l) => s + l.percentage, 0) || 1;
   let cursorX = 0;
   const langSegments = languages
     .map((lang) => {
       const w = Math.max(4, (lang.percentage / totalPct) * barW);
-      const seg = `<rect x="${28 + cursorX}" y="170" width="${Math.min(w, barW - cursorX)}" height="6" fill="${lang.color}"/>`;
+      const seg = `<rect x="${24 + cursorX}" y="168" width="${Math.min(w, barW - cursorX)}" height="6" fill="${lang.color}"/>`;
       cursorX += w;
       return seg;
     })
     .join("");
 
+  // Properly spaced 2-item legend so names never collide or overflow
   const langLegend = languages
-    .slice(0, 3)
+    .slice(0, 2)
     .map((lang, idx) => {
-      const x = 28 + idx * 88;
-      return `<circle cx="${x + 3.5}" cy="193" r="3" fill="${lang.color}"/>
-      <text x="${x + 11}" y="196.5" fill="${muted}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">${escapeXml(truncate(lang.name, 9))} ${lang.percentage}%</text>`;
+      const x = 24 + idx * 144;
+      const label = truncate(lang.name, 12);
+      return `<rect x="${x}" y="186" width="7" height="7" rx="1" fill="${lang.color}"/>
+      <text x="${x + 12}" y="193" fill="${muted}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">${escapeXml(label)} ${lang.percentage}%</text>`;
     })
     .join("");
 
-  // 5-axis horizontal mini bars on the right side
   const axesSvg = insights.scoreAxes
     .map((axis, idx) => {
       const y = 78 + idx * 24;
       const ratio = axis.max > 0 ? axis.score / axis.max : 0;
-      const fillW = Math.round(ratio * 116);
-      const barColor = idx === 0 ? accent : ink;
+      const fillW = Math.max(2, Math.round(ratio * 84));
       return `
-      <text x="372" y="${y}" fill="${muted}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5">${escapeXml(axis.label)}</text>
-      <rect x="494" y="${y - 7.5}" width="84" height="5" rx="1" fill="${track}"/>
-      <rect x="494" y="${y - 7.5}" width="${Math.max(2, Math.round((fillW / 116) * 84))}" height="5" rx="1" fill="${barColor}"/>
-      <text x="612" y="${y}" text-anchor="end" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600">${axis.score}/${axis.max}</text>`;
+      <text x="356" y="${y}" fill="${muted}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5">${escapeXml(axis.label)}</text>
+      <rect x="488" y="${y - 7}" width="84" height="4.5" rx="1" fill="${track}"/>
+      <rect x="488" y="${y - 7}" width="${fillW}" height="4.5" rx="1" fill="${idx === 0 ? accent : ink}"/>
+      <text x="616" y="${y}" text-anchor="end" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="500">${axis.score}/${axis.max}</text>`;
     })
     .join("");
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="224" viewBox="0 0 640 224" role="img" aria-label="GitPulse dossier for ${handle}">
+  const footerText = escapeXml(
+    truncate(`${insights.rhythm} · ${insights.hygiene.licenseCoverage}% licensed`, 44)
+  );
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" role="img" aria-label="GitPulse brief for ${handle}">
   <title>GitPulse — ${displayName} (${handle})</title>
-  <rect x="0.5" y="0.5" width="639" height="223" rx="10" fill="${bg}" stroke="${border}"/>
-  <rect x="348" y="24" width="1" height="176" fill="${border}"/>
+  <rect x="0.5" y="0.5" width="639" height="219" rx="6" fill="${bg}" stroke="${border}"/>
+  <line x1="332" y1="20" x2="332" y2="200" stroke="${border}"/>
 
-  <!-- Left header -->
-  <rect x="28" y="26" width="8" height="8" rx="1" fill="${accent}"/>
-  <text x="43" y="34" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">GITPULSE DOSSIER · ${insights.joinedYear}–PRESENT</text>
+  <!-- Left column -->
+  <text x="24" y="34" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">gitpulse / ${handle}</text>
+  <text x="24" y="64" fill="${ink}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="23" font-weight="600" letter-spacing="-0.02em">${displayName}</text>
+  <text x="24" y="84" fill="${muted}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">${archetype}</text>
 
-  <text x="28" y="69" fill="${ink}" font-family="Georgia, 'Times New Roman', serif" font-size="28" font-weight="400" letter-spacing="-0.02em">${displayName}</text>
-  <text x="28" y="90" fill="${muted}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">${handle}  ·  ${archetype}</text>
+  <!-- Inline metric well -->
+  <rect x="24" y="102" width="280" height="48" rx="4" fill="${panel}" stroke="${border}"/>
+  <line x1="117" y1="112" x2="117" y2="140" stroke="${border}"/>
+  <line x1="210" y1="112" x2="210" y2="140" stroke="${border}"/>
 
-  <!-- Key metric boxes -->
-  <rect x="28" y="108" width="96" height="44" rx="5" fill="${surface}" stroke="${border}"/>
-  <text x="38" y="125" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" letter-spacing="0.05em">STARS</text>
-  <text x="38" y="143" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(formatCompactNumber(insights.authenticStars))}</text>
+  <text x="36" y="120" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">Stars</text>
+  <text x="36" y="138" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600">${escapeXml(formatCompactNumber(insights.authenticStars))}</text>
 
-  <rect x="132" y="108" width="96" height="44" rx="5" fill="${surface}" stroke="${border}"/>
-  <text x="142" y="125" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" letter-spacing="0.05em">ORIGINALS</text>
-  <text x="142" y="143" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${insights.authoredReposCount}</text>
+  <text x="129" y="120" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">Originals</text>
+  <text x="129" y="138" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600">${insights.authoredReposCount}</text>
 
-  <rect x="236" y="108" width="96" height="44" rx="5" fill="${surface}" stroke="${border}"/>
-  <text x="246" y="125" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" letter-spacing="0.05em">FOLLOWERS</text>
-  <text x="246" y="143" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(formatCompactNumber(user.followers))}</text>
+  <text x="222" y="120" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">Followers</text>
+  <text x="222" y="138" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600">${escapeXml(formatCompactNumber(user.followers))}</text>
 
   <!-- Languages -->
-  <clipPath id="lang-bar-clip">
-    <rect x="28" y="170" width="${barW}" height="6" rx="2"/>
+  <clipPath id="gp-lang-clip">
+    <rect x="24" y="168" width="${barW}" height="6" rx="1"/>
   </clipPath>
-  <rect x="28" y="170" width="${barW}" height="6" rx="2" fill="${track}"/>
-  <g clip-path="url(#lang-bar-clip)">${langSegments}</g>
+  <rect x="24" y="168" width="${barW}" height="6" rx="1" fill="${track}"/>
+  <g clip-path="url(#gp-lang-clip)">${langSegments}</g>
   ${langLegend}
 
-  <!-- Right Score Panel -->
-  <text x="372" y="34" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">INDEX SCORE</text>
-  <text x="612" y="34" text-anchor="end" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">${escapeXml(lastActive)}</text>
+  <!-- Right column: score breakdown -->
+  <text x="356" y="34" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Index score</text>
+  <text x="616" y="34" text-anchor="end" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">${escapeXml(lastActive)}</text>
 
-  <text x="372" y="59" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="700">${insights.healthScore}<tspan fill="${subtle}" font-size="12" font-weight="500"> / 100</tspan></text>
-  <rect x="572" y="39" width="40" height="22" rx="4" fill="${accent}"/>
-  <text x="592" y="54.5" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">${escapeXml(insights.grade)}</text>
+  <text x="356" y="57" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="600">${insights.healthScore}<tspan fill="${subtle}" font-size="12" font-weight="400"> / 100</tspan></text>
+  <rect x="576" y="40" width="40" height="20" rx="3" fill="${panel}" stroke="${border}"/>
+  <text x="596" y="54" text-anchor="middle" fill="${accent}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">${escapeXml(insights.grade)}</text>
 
   ${axesSvg}
 
-  <text x="372" y="198" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">Cadence: ${escapeXml(insights.rhythm)} · Hygiene: ${insights.hygiene.licenseCoverage}% licensed</text>
+  <line x1="356" y1="184" x2="616" y2="184" stroke="${border}"/>
+  <text x="356" y="200" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">${footerText}</text>
 </svg>`;
 
   return new Response(svg, {

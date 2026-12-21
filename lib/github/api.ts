@@ -10,6 +10,36 @@ import { cleanUsername, isValidGitHubUsername } from "./utils";
 
 const GITHUB_API_URL = "https://api.github.com";
 
+// In-memory TTL cache + in-flight request deduplication so /pulse/[u],
+// /api/card/[u], /api/badge/[u], and /compare share responses instead of
+// burning GitHub's 60 req/hr unauthenticated quota.
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 min
+const ERROR_TTL_MS = 60 * 1000; // 1 min for transient / rate-limit errors
+const MAX_CACHE_ENTRIES = 120;
+
+const globalCache = globalThis as unknown as {
+  __gitpulseProfileCache?: Map<string, CacheEntry<GitHubDataResult>>;
+  __gitpulseProfileInFlight?: Map<string, Promise<GitHubDataResult>>;
+  __gitpulseRepoCache?: Map<string, CacheEntry<RepoDetails | null>>;
+};
+
+const profileCache = (globalCache.__gitpulseProfileCache ??= new Map());
+const profileInFlight = (globalCache.__gitpulseProfileInFlight ??= new Map());
+const repoCache = (globalCache.__gitpulseRepoCache ??= new Map());
+
+function setBounded<T>(map: Map<string, CacheEntry<T>>, key: string, value: T, ttlMs: number) {
+  if (map.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey) map.delete(oldestKey);
+  }
+  map.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
 function buildHeaders(): HeadersInit {
   const headers: HeadersInit = {
     Accept: "application/vnd.github.v3+json",
@@ -50,16 +80,7 @@ function mergeRepos(primary: GitHubRepo[], secondary: GitHubRepo[]): GitHubRepo[
   return merged;
 }
 
-export async function getGitHubData(rawUsername: string): Promise<GitHubDataResult> {
-  const username = cleanUsername(rawUsername);
-  if (!isValidGitHubUsername(username)) {
-    return {
-      ok: false,
-      reason: "invalid_username",
-      message: `"${rawUsername}" is not a valid GitHub username.`,
-    };
-  }
-
+async function fetchGitHubProfileUncached(username: string): Promise<GitHubDataResult> {
   const encoded = encodeURIComponent(username);
   const headers = buildHeaders();
 
@@ -111,7 +132,6 @@ export async function getGitHubData(rawUsername: string): Promise<GitHubDataResu
 
     let repos = Array.isArray(firstPageRepos) ? firstPageRepos : [];
 
-    // Fetch a second page for prolific builders so flagship repos aren't silently missed.
     if (user.public_repos > 100 && !isRateLimited(reposRes)) {
       try {
         const page2Res = await fetch(
@@ -152,6 +172,45 @@ export async function getGitHubData(rawUsername: string): Promise<GitHubDataResu
   }
 }
 
+export async function getGitHubData(rawUsername: string): Promise<GitHubDataResult> {
+  const username = cleanUsername(rawUsername);
+  if (!isValidGitHubUsername(username)) {
+    return {
+      ok: false,
+      reason: "invalid_username",
+      message: `"${rawUsername}" is not a valid GitHub username.`,
+    };
+  }
+
+  const key = username.toLowerCase();
+  const cached = profileCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const existingPromise = profileInFlight.get(key);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const promise = fetchGitHubProfileUncached(username)
+    .then((result) => {
+      setBounded(
+        profileCache,
+        key,
+        result,
+        result.ok ? CACHE_TTL_MS : ERROR_TTL_MS
+      );
+      return result;
+    })
+    .finally(() => {
+      profileInFlight.delete(key);
+    });
+
+  profileInFlight.set(key, promise);
+  return promise;
+}
+
 export async function getRepoReadmeAndDetails(
   owner: string,
   repo: string
@@ -160,6 +219,12 @@ export async function getRepoReadmeAndDetails(
   const cleanRepo = repo.trim().replace(/[^a-zA-Z0-9._-]/g, "");
   if (!isValidGitHubUsername(cleanOwner) || !cleanRepo) {
     return null;
+  }
+
+  const cacheKey = `${cleanOwner.toLowerCase()}/${cleanRepo.toLowerCase()}`;
+  const cached = repoCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
   }
 
   const headers = buildHeaders();
@@ -175,7 +240,10 @@ export async function getRepoReadmeAndDetails(
       }),
     ]);
 
-    if (!repoRes.ok) return null;
+    if (!repoRes.ok) {
+      setBounded(repoCache, cacheKey, null, ERROR_TTL_MS);
+      return null;
+    }
     const repoData: GitHubRepo = await repoRes.json();
 
     let languages: RepoDetails["languages"] = [];
@@ -206,7 +274,7 @@ export async function getRepoReadmeAndDetails(
       }
     }
 
-    return {
+    const details: RepoDetails = {
       fullName: repoData.full_name || `${cleanOwner}/${cleanRepo}`,
       name: repoData.name,
       owner: cleanOwner,
@@ -219,9 +287,10 @@ export async function getRepoReadmeAndDetails(
       watchers: repoData.watchers_count ?? repoData.stargazers_count,
       openIssues: repoData.open_issues_count,
       sizeKB: repoData.size,
-      license: repoData.license?.spdx_id && repoData.license.spdx_id !== "NOASSERTION"
-        ? repoData.license.spdx_id
-        : null,
+      license:
+        repoData.license?.spdx_id && repoData.license.spdx_id !== "NOASSERTION"
+          ? repoData.license.spdx_id
+          : null,
       topics: repoData.topics || [],
       pushedAt: repoData.pushed_at,
       createdAt: repoData.created_at,
@@ -230,6 +299,9 @@ export async function getRepoReadmeAndDetails(
       readmeExcerpt,
       readmeTruncated,
     };
+
+    setBounded(repoCache, cacheKey, details, CACHE_TTL_MS);
+    return details;
   } catch (error) {
     console.error("Failed to fetch repo details:", error);
     return null;
