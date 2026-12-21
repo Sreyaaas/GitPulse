@@ -1,70 +1,239 @@
 "use client";
 
-import { GitHubUser, DeveloperInsights } from "@/types/github";
-import GlassCard from "../shared/GlassCard";
-import { Copy, Check } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { DeveloperInsights, GitHubUser, LanguageStat } from "@/types/github";
+import { Copy, Check, Download, Printer } from "lucide-react";
+import {
+  buildJsonTelemetry,
+  buildMarkdownBrief,
+  buildPlainTextBrief,
+} from "@/lib/github/export";
 
-export default function ExportCard({ 
-  user, 
+type ExportTab = "card" | "badge" | "markdown" | "text" | "json";
+
+const emptySubscribe = () => () => {};
+function useOrigin(): string {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.origin,
+    () => "https://gitpulse.vercel.app"
+  );
+}
+
+export default function ExportCard({
+  user,
   insights,
-  languages 
-}: { 
-  user: GitHubUser; 
+  languages,
+}: {
+  user: GitHubUser;
   insights: DeveloperInsights;
-  languages: { name: string; percentage: number }[];
+  languages: LanguageStat[];
 }) {
-  const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<ExportTab>("card");
+  const [cardTheme, setCardTheme] = useState<"light" | "dark">("light");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const origin = useOrigin();
 
-  const handleShare = () => {
-    const topLangs = languages.slice(0, 3).map(l => `${l.name} (${l.percentage}%)`).join(", ");
-    const text = [
-      `✦ Developer Dossier: ${user.name || user.login} (@${user.login})`,
-      `• Archetype: ${insights.archetype}`,
-      `• Authentic Stars: ${insights.authenticStars.toLocaleString()} (${insights.authoredReposCount} original repos)`,
-      `• Primary Stack: ${topLangs || "Polyglot"}`,
-      `• Momentum: ${insights.rhythm} (Score: ${insights.healthScore}/100)`,
-      `• Tenure: ${insights.tenureYears} Years on GitHub`,
-      user.hireable ? `• Status: Available for Hire` : "",
-      `• GitHub: ${user.html_url}`,
-      `• GitPulse: ${typeof window !== "undefined" ? window.location.href : ""}`
-    ].filter(Boolean).join("\n");
+  const profileUrl = `${origin}/pulse/${encodeURIComponent(user.login)}`;
+  const cardPath = `/api/card/${encodeURIComponent(user.login)}?theme=${cardTheme}`;
+  const badgePath = `/api/badge/${encodeURIComponent(user.login)}?theme=${cardTheme}`;
 
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const cardMarkdown = `[![GitPulse Dossier](${origin}${cardPath})](${profileUrl})`;
+  const badgeMarkdown = `[![GitPulse Score](${origin}${badgePath})](${profileUrl})`;
+  const markdownBrief = buildMarkdownBrief(user, insights, languages, profileUrl);
+  const textBrief = buildPlainTextBrief(user, insights, languages, profileUrl);
+  const jsonTelemetry = buildJsonTelemetry(user, insights, languages);
+
+  const copyText = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // Ignore
+    }
   };
 
+  const downloadFile = (filename: string, content: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const tabs: Array<{ key: ExportTab; label: string }> = [
+    { key: "card", label: "README Card" },
+    { key: "badge", label: "Badge" },
+    { key: "markdown", label: "Markdown" },
+    { key: "text", label: "Slack / Text" },
+    { key: "json", label: "JSON" },
+  ];
+
+  const activeSnippet =
+    tab === "card"
+      ? cardMarkdown
+      : tab === "badge"
+      ? badgeMarkdown
+      : tab === "markdown"
+      ? markdownBrief
+      : tab === "text"
+      ? textBrief
+      : jsonTelemetry;
+
   return (
-    <GlassCard className="w-full max-w-5xl mx-auto mb-16 p-6 sm:p-8 border-blue-500/20 bg-linear-to-r from-blue-950/20 via-zinc-900/40 to-purple-950/20">
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+    <section className="editorial-panel rounded-lg overflow-hidden no-print">
+      <div className="px-5 sm:px-6 py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span className="px-2.5 py-1 bg-blue-500/10 border border-blue-500/20 rounded-md text-[10px] font-mono tracking-wider text-blue-400 uppercase mb-2 inline-block">
-            Executive Summary Export
-          </span>
-          <h4 className="text-xl font-bold text-white">Share Candidate Dossier</h4>
-          <p className="text-zinc-400 text-xs sm:text-sm mt-0.5">
-            Copy a structured briefing formatted for recruiting notes, Slack, or teammate reviews.
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
+            Export & Embed Studio
+          </h2>
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+            Drop a live SVG dossier into a GitHub README or export structured hiring notes.
           </p>
         </div>
 
         <button
-          onClick={handleShare}
-          className="w-full sm:w-auto justify-center flex items-center gap-2 bg-white text-black hover:bg-zinc-200 px-5 py-3 rounded-xl font-semibold text-xs sm:text-sm transition-all active:scale-95 shadow-lg whitespace-nowrap cursor-pointer shrink-0"
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--ink)] transition-colors cursor-pointer self-start sm:self-auto"
         >
-          {copied ? (
-            <>
-              <Check size={15} className="text-emerald-600" />
-              <span>Dossier Copied!</span>
-            </>
-          ) : (
-            <>
-              <Copy size={15} />
-              <span>Copy Dossier</span>
-            </>
-          )}
+          <Printer size={13} />
+          <span>Print / Save PDF</span>
         </button>
       </div>
-    </GlassCard>
+
+      {/* Tabs */}
+      <div className="px-5 sm:px-6 pt-3 border-b border-[var(--border)] flex items-center justify-between gap-3 overflow-x-auto">
+        <div className="flex items-center gap-1">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                tab === t.key
+                  ? "border-[var(--accent)] text-[var(--ink)]"
+                  : "border-transparent text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {(tab === "card" || tab === "badge") && (
+          <div className="inline-flex rounded border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[10px] font-mono mb-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCardTheme("light")}
+              className={`px-2 py-0.5 rounded-[3px] cursor-pointer ${
+                cardTheme === "light"
+                  ? "bg-[var(--surface)] text-[var(--ink)] font-medium"
+                  : "text-[var(--ink-subtle)]"
+              }`}
+            >
+              Light
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardTheme("dark")}
+              className={`px-2 py-0.5 rounded-[3px] cursor-pointer ${
+                cardTheme === "dark"
+                  ? "bg-[var(--surface)] text-[var(--ink)] font-medium"
+                  : "text-[var(--ink-subtle)]"
+              }`}
+            >
+              Dark
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Preview Body */}
+      <div className="p-5 sm:p-6 space-y-4">
+        {tab === "card" && (
+          <div className="flex items-center justify-center p-4 sm:p-6 rounded-md border border-[var(--border)] bg-[var(--bg)] overflow-x-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={cardPath}
+              alt={`GitPulse README card for ${user.login}`}
+              width={640}
+              height={224}
+              className="max-w-full h-auto"
+            />
+          </div>
+        )}
+
+        {tab === "badge" && (
+          <div className="flex items-center justify-center p-8 rounded-md border border-[var(--border)] bg-[var(--bg)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={badgePath}
+              alt={`GitPulse badge for ${user.login}`}
+              height={24}
+            />
+          </div>
+        )}
+
+        <pre className="p-3.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)]/60 font-mono text-[11.5px] leading-relaxed text-[var(--ink-muted)] overflow-x-auto max-h-56 whitespace-pre-wrap break-all">
+          {activeSnippet}
+        </pre>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => copyText(tab, activeSnippet)}
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-[var(--ink)] text-[var(--bg)] hover:opacity-90 text-xs font-medium transition-opacity cursor-pointer"
+          >
+            {copiedKey === tab ? (
+              <>
+                <Check size={13} />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={13} />
+                <span>Copy snippet</span>
+              </>
+            )}
+          </button>
+
+          {tab === "markdown" && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadFile(`${user.login}-gitpulse.md`, markdownBrief, "text/markdown")
+              }
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--ink)] cursor-pointer"
+            >
+              <Download size={13} />
+              <span>Download .md</span>
+            </button>
+          )}
+
+          {tab === "json" && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadFile(
+                  `${user.login}-gitpulse.json`,
+                  jsonTelemetry,
+                  "application/json"
+                )
+              }
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--ink)] cursor-pointer"
+            >
+              <Download size={13} />
+              <span>Download .json</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
