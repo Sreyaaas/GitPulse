@@ -1,19 +1,36 @@
 import type { Metadata } from "next";
-import { Poppins } from "next/font/google";
+import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
 import { ThemeProvider } from "@/components/shared/ThemeProvider";
-import GeminiBackground from "@/components/landing/GeminiBackground";
-import MouseSpotlight from "@/components/landing/MouseSpotlight";
+import CommandPalette from "@/components/shared/CommandPalette";
 import "../styles/globals.css";
 
-const poppins = Poppins({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-poppins",
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-newsreader",
+  weight: ["400", "500", "600"],
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "GitPulse | Know any developer in seconds",
-  description: "Executive summaries for GitHub profiles inspired by premium design.",
+  title: {
+    default: "GitPulse — Developer Dossier & GitHub Brief",
+    template: "%s · GitPulse",
+  },
+  description:
+    "Read any public GitHub profile like a concise engineering brief. Transparent scoring, activity cadence, repository hygiene, side-by-side comparison, and embeddable README cards.",
 };
 
 export default function RootLayout({
@@ -22,19 +39,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={poppins.variable} suppressHydrationWarning>
-      <body className="antialiased font-sans relative min-h-screen bg-background text-white selection:bg-white/20" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="antialiased min-h-screen bg-[var(--bg)] text-[var(--ink)]" suppressHydrationWarning>
         <ThemeProvider>
-          <div className="noise" />
-          <GeminiBackground />
-          <MouseSpotlight />
-          
-          <div className="relative z-10 flex flex-col min-h-screen justify-between">
-            <div className="flex-grow">
-              {children}
-            </div>
-            
-          
+          <CommandPalette />
+          <div className="min-h-screen flex flex-col">
+            {children}
           </div>
         </ThemeProvider>
       </body>
