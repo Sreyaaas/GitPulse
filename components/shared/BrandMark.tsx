@@ -1,4 +1,4 @@
-export default function BrandMark({ size = 22 }: { size?: number }) {
+export default function BrandMark({ size = 20 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -8,7 +8,7 @@ export default function BrandMark({ size = 22 }: { size?: number }) {
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect width="28" height="28" rx="6" fill="var(--ink)" />
+      <rect width="28" height="28" rx="4" fill="var(--ink)" />
       <path
         d="M4.5 15H9L11.8 8.5L15.4 19.5L18.4 12.2L20.1 15H23.5"
         stroke="var(--bg)"
@@ -16,7 +16,6 @@ export default function BrandMark({ size = 22 }: { size?: number }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect x="20" y="5" width="3.5" height="3.5" rx="0.75" fill="var(--accent)" />
     </svg>
   );
 }

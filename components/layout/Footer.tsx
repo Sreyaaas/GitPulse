@@ -3,11 +3,9 @@ import Link from "next/link";
 export default function Footer() {
   return (
     <footer className="w-full border-t border-[var(--border)] mt-auto no-print">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--ink-subtle)]">
-        <div className="flex items-center gap-3 font-mono text-[11px]">
-          <span className="text-[var(--ink)] font-semibold">GitPulse</span>
-          <span>·</span>
-          <span>Public GitHub REST data only</span>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--ink-subtle)]">
+        <div className="font-mono text-[11px]">
+          GitPulse · Public GitHub REST API v3
         </div>
 
         <div className="flex items-center gap-5">
@@ -20,15 +18,15 @@ export default function Footer() {
             rel="noreferrer"
             className="hover:text-[var(--ink)] transition-colors"
           >
-            GitHub
+            Source
           </a>
           <a
             href="https://sreyassai.online"
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[var(--ink)] transition-colors underline decoration-[var(--border-strong)] underline-offset-4"
+            className="hover:text-[var(--ink)] transition-colors"
           >
-            Built by Sreyas Sai
+            Sreyas Sai
           </a>
         </div>
       </div>
