@@ -1,8 +1,8 @@
 # GitPulse
 
-Read any public GitHub profile like a concise engineering brief.
+Inspect public GitHub profiles, repositories, event cadence, and language sizes.
 
-GitPulse turns public GitHub REST data into a transparent dossier with a warm editorial light theme and an ink-graphite dark mode. Paste a username, a full `github.com/...` URL, or compare two engineers side by side with `userA vs userB`.
+GitPulse follows the rules in [`DESIGN.md`](./DESIGN.md): a flat drafting-white light mode and git-dark mode using `IBM Plex Sans` and `IBM Plex Mono`, table-first repository scanning, and zero decorative chrome. Paste a username, a full `github.com/...` URL, or type `userA vs userB` to compare two accounts.
 
 ## What's Inside
 
@@ -36,10 +36,10 @@ GitPulse turns public GitHub REST data into a transparent dossier with a warm ed
 
 - **Framework:** Next.js 16 (App Router, Server Components, Route Handlers)
 - **Language:** TypeScript 5
-- **UI & Styling:** React 19, Tailwind CSS v4, custom CSS tokens (`Newsreader`, `Inter`, `JetBrains Mono`)
-- **Theming:** `next-themes` (warm archival paper light default + ink graphite dark)
+- **UI & Styling:** React 19, Tailwind CSS v4, custom CSS tokens (`IBM Plex Sans`, `IBM Plex Mono`)
+- **Theming:** `next-themes` (crisp white light default + `#0d1117` dark)
 - **Icons:** Lucide React
-- **Data Source:** GitHub REST API v3
+- **Data Source:** GitHub REST API v3 with in-memory TTL caching and in-flight deduplication
 
 ## Running Locally
 
