@@ -1,51 +1,30 @@
-import type { Metadata } from "next";
-import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
-import { ThemeProvider } from "@/components/shared/ThemeProvider";
-import CommandPalette from "@/components/shared/CommandPalette";
-import "../styles/globals.css";
+import type { Metadata, Viewport } from "next";
+import { Bagel_Fat_One, Familjen_Grotesk } from "next/font/google";
+import { EggProvider } from "@/components/Eggs";
+import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  variable: "--font-ibm-plex-sans",
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
+const display = Bagel_Fat_One({ weight: "400", subsets: ["latin"], variable: "--font-display", display: "swap" });
+const body = Familjen_Grotesk({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  variable: "--font-ibm-plex-mono",
-  weight: ["400", "500", "600"],
-  display: "swap",
-});
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 export const metadata: Metadata = {
-  title: {
-    default: "GitPulse — GitHub Profile Inspector",
-    template: "%s · GitPulse",
-  },
+  metadataBase: new URL(host ? `https://${host}` : "http://localhost:3400"),
+  title: { default: "GitPulse: your GitHub has a beat", template: "%s on GitPulse" },
   description:
-    "Inspect public GitHub profiles, repository hygiene, language footprint by repo or KB, event cadence, side-by-side comparisons, and embeddable SVG README cards.",
+    "Type a GitHub username and play their year. The contribution graph becomes a drum machine, next to a profile checkup, a standup writer and open issues to pick up.",
 };
+export const viewport: Viewport = { themeColor: "#ff9fd0", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
-      suppressHydrationWarning
-    >
-      <body
-        className="antialiased min-h-screen bg-[var(--bg)] text-[var(--ink)]"
-        suppressHydrationWarning
-      >
-        <ThemeProvider>
-          <CommandPalette />
-          <div className="min-h-screen flex flex-col">{children}</div>
-        </ThemeProvider>
+    <html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Applied before paint so a saved "lights off" never flashes. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.gp_lamp==='"off"')document.documentElement.dataset.lights="off"}catch(e){}` }} />
+      </head>
+      <body>
+        <EggProvider>{children}</EggProvider>
       </body>
     </html>
   );

@@ -1,71 +1,56 @@
 # GitPulse
 
-Inspect public GitHub profiles, repositories, event cadence, and language sizes.
+**Your GitHub has a beat.** Type a username and GitPulse turns the last year of contributions into a drum machine: seven weekdays are seven instruments, and every week is one step.
 
-GitPulse follows the rules in [`DESIGN.md`](./DESIGN.md): a flat drafting-white light mode and git-dark mode using `IBM Plex Sans` and `IBM Plex Mono`, table-first repository scanning, and zero decorative chrome. Paste a username, a full `github.com/...` URL, or type `userA vs userB` to compare two accounts.
+Live at [gitpulse-theta.vercel.app](https://gitpulse-theta.vercel.app).
 
-## What's Inside
+## What it does
 
-- **Transparent 5-Axis Index (`0–100`)** — Breakdown across *Activity & Recency (25)*, *Original Impact (25)*, *Originality & Output (20)*, *Repo Hygiene (15)*, and *Community & Tenure (15)*, with exact point evidence shown inline.
-- **Profile Classification & Hygiene Audit** — Inferred engineering archetype with the exact language/topic signals that triggered it, alongside description, license, topic tagging, and 90-day maintenance coverage on authored repositories.
-- **Public Activity Cadence** — Weekday distribution, 24-hour UTC rhythm, event mix, and most active recent repositories derived strictly from up to 100 public GitHub events.
-- **Interactive Repository Explorer** — Search by name/description/topic, filter by *Authored / Forks / Archived / All* and language, sort by weighted impact score or stars/recency/forks/size, switch between grid and compact table views, copy `git clone` commands, and open an inline **README & Language Bytes Inspector**.
-- **Side-by-Side Comparison (`/compare`)** — Compare two GitHub profiles head to head with dual 5-axis score bars, metrics ledger, language breakdown, flagship repositories, and shared overlap.
-- **Global Command Palette (`⌘K` or `/`)** — Jump directly to any username, type `torvalds vs antfu` to compare, reopen recent dossiers from `localStorage`, or switch theme.
-- **Export & Embed Studio** — Live preview and copyable Markdown for dynamic SVG **README cards** and **score badges**, formatted Markdown briefs, Slack/plain-text summaries, downloadable JSON telemetry (`gitpulse/v2`), and a clean print stylesheet for saving dossiers as PDF.
+**A profile (`/pulse/[username]`)**
 
-## Dynamic Endpoints
+- **The year on repeat.** The contribution graph as a step sequencer. Paint your own beats, mute Mondays, change tempo or sound kit, and save the result as a WAV. Every past year is its own record, back to the day the account was made.
+- **Liner notes.** Loudest weekday, biggest day, longest run, current run, and the hours commits land.
+- **Tracklist.** Original repos by stars, latest push, or longest untouched.
+- **Soundcheck.** A short list of things to fix on the profile, each with a link to the page where you fix it.
+- **Standup, written.** Recent public commits grouped by repo, copied as Markdown.
+- **Open mic.** Fresh, unclaimed "good first issue" tickets in the languages the account writes.
+- **Share it.** An image or a video with sound, sized for stories, feeds or wide posts, with one-tap posting to X, LinkedIn, WhatsApp, Threads, Bluesky, Reddit and Facebook. Clash results can be shared the same way.
+- **Take it home.** An animated card for your README.
 
-| Route | Response | Purpose |
-| :--- | :--- | :--- |
-| `/pulse/[username]` | HTML | Full developer or organization dossier |
-| `/compare?a=[userA]&b=[userB]` | HTML | Head-to-head profile comparison |
-| `/api/card/[username]?theme=light\|dark` | `image/svg+xml` | Embeddable 640×224 GitHub README dossier card |
-| `/api/badge/[username]?theme=light\|dark` | `image/svg+xml` | Compact shields-style score badge |
-| `/api/repo/[owner]/[repo]` | `application/json` | Live repository language byte shares and README excerpt |
+**Clash (`/compare?a=x&b=y`)** puts two developers on two beatmatched decks with a crossfader and settles it over seven rounds.
 
-### Embedding a Card or Badge
+**Crate (`/crate`)** flips through the most starred new repos, by language and time span. Keep the good ones in your bag.
+
+Sixteen hidden tracks are scattered around the site. The hints are in the footer.
+
+On a phone, a profile becomes a swipeable pager with its own tab bar.
+
+## Embeds
 
 ```markdown
-[![GitPulse Dossier](https://your-deployment.vercel.app/api/card/USERNAME?theme=light)](https://your-deployment.vercel.app/pulse/USERNAME)
-
-[![GitPulse Score](https://your-deployment.vercel.app/api/badge/USERNAME?theme=dark)](https://your-deployment.vercel.app/pulse/USERNAME)
+[![GitPulse](https://gitpulse-theta.vercel.app/api/card/USERNAME)](https://gitpulse-theta.vercel.app/pulse/USERNAME)
+![GitPulse](https://gitpulse-theta.vercel.app/api/badge/USERNAME)
 ```
 
-## Tech Stack
+`/api/card/USERNAME?ink=` accepts `bubblegum`, `marigold`, `pool`, `mint`, `clementine` or `lilac`.
 
-- **Framework:** Next.js 16 (App Router, Server Components, Route Handlers)
-- **Language:** TypeScript 5
-- **UI & Styling:** React 19, Tailwind CSS v4, custom CSS tokens (`IBM Plex Sans`, `IBM Plex Mono`)
-- **Theming:** `next-themes` (crisp white light default + `#0d1117` dark)
-- **Icons:** Lucide React
-- **Data Source:** GitHub REST API v3 with in-memory TTL caching and in-flight deduplication
-
-## Running Locally
+## Run it
 
 ```bash
-git clone https://github.com/Sreyaaas/GitPulse.git
-cd GitPulse
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Optional: set `GITHUB_TOKEN` in `.env.local` to raise the server's GitHub limit from 60 to 5,000 requests an hour. It needs no scopes. Without it, when the server runs out, the page retries from the visitor's own browser, which has its own limit.
 
-### Optional: Higher GitHub Rate Limits
+## How it works
 
-GitHub limits unauthenticated server requests to 60/hour per IP. For self-hosted or production deployments, add a personal access token (no special scopes needed for public data) to `.env.local`:
+- Next.js 16, React 19 and plain CSS. No UI, chart or audio libraries.
+- `lib/github.ts` loads data and runs on both server and browser. The full-year calendar is read from GitHub's public contributions page, because the REST API does not offer it without a token. If that page is unavailable, or for organisations, the year is rebuilt from public commits and pushes, and the page says so.
+- `lib/audio.ts` synthesises every sound with Web Audio.
+- `lib/sleeve.ts` draws each record sleeve from a hash of the name, so a name always gets the same art.
+- Counts cover public activity only. Commit lists use the latest 100 public commits.
 
-```bash
-GITHUB_TOKEN=ghp_your_token_here
-```
-
-## Notes on Accuracy
-
-- Stars, forks received, language distribution, and hygiene metrics focus on **original (non-forked) repositories** by default.
-- For accounts with more than 100 public repositories, GitPulse fetches the two most recently pushed pages (up to 200 repos) and labels the dossier when a sample is partial.
-- Activity cadence charts reflect only public events returned by GitHub's `/events/public` endpoint (~90-day retention window).
-
-## Author
+The display font is [Bagel Fat One](https://fonts.google.com/specimen/Bagel+Fat+One) (SIL Open Font License, in `assets/`).
 
 Built by [Sreyas Sai](https://sreyassai.online).
