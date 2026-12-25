@@ -57,7 +57,7 @@ export default function ActivityRhythm({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Weekday distribution */}
           <div className="lg:col-span-5 space-y-3">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+            <div className="text-xs font-medium text-[var(--ink)]">
               By day of week (UTC)
             </div>
             <div className="grid grid-cols-7 gap-2 items-end h-28 pt-4">
@@ -92,7 +92,7 @@ export default function ActivityRhythm({
           {/* 24h UTC rhythm */}
           <div className="lg:col-span-7 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+              <span className="text-xs font-medium text-[var(--ink)]">
                 Hourly push & event rhythm (UTC)
               </span>
               <span className="font-mono text-[10px] text-[var(--ink-subtle)]">
@@ -138,7 +138,7 @@ export default function ActivityRhythm({
       {activity.totalEventsAnalyzed > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-5 border-t border-[var(--border)]">
           <div className="space-y-2.5">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+            <div className="text-xs font-medium text-[var(--ink)]">
               Event breakdown
             </div>
             <div className="space-y-2">
@@ -162,7 +162,7 @@ export default function ActivityRhythm({
           </div>
 
           <div className="space-y-2.5">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+            <div className="text-xs font-medium text-[var(--ink)]">
               Most active repositories
             </div>
             <div className="divide-y divide-[var(--border)]">

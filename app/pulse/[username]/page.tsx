@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getGitHubData } from "@/lib/github/api";
 import { calculateLanguages } from "@/lib/github/language";
 import { generateInsights } from "@/lib/github/parser";
+import { safeDecodeURIComponent } from "@/lib/github/utils";
 import ProfileHeader from "@/components/pulse/ProfileHeader";
 import SignalsMatrix from "@/components/pulse/SignalsMatrix";
 import ActivityRhythm from "@/components/pulse/ActivityRhythm";
@@ -20,7 +21,13 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
-  const decoded = decodeURIComponent(username);
+  const decoded = safeDecodeURIComponent(username);
+  if (!decoded) {
+    return {
+      title: "Invalid Username",
+      description: "The requested GitHub username contains invalid URL encoding.",
+    };
+  }
   return {
     title: `@${decoded} — Developer Dossier`,
     description: `GitPulse engineering dossier for @${decoded}: transparent 5-axis score, repository hygiene audit, activity cadence, and embeddable README cards.`,
@@ -29,7 +36,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PulsePage({ params }: Props) {
   const { username } = await params;
-  const decoded = decodeURIComponent(username);
+  const decoded = safeDecodeURIComponent(username);
+
+  if (!decoded) {
+    return (
+      <ErrorState
+        username={username}
+        reason="invalid_username"
+        message="The requested username contains invalid URL encoding."
+      />
+    );
+  }
 
   const result = await getGitHubData(decoded);
 

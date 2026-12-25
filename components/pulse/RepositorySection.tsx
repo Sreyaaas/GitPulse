@@ -15,7 +15,12 @@ import {
 } from "lucide-react";
 import { getLanguageColor } from "@/lib/github/language";
 import { scoreRepoImpact } from "@/lib/github/parser";
-import { formatCompactNumber, formatRelativeTime, formatSize } from "@/lib/github/utils";
+import {
+  formatCompactNumber,
+  formatRelativeTime,
+  formatSize,
+  getValidTimestamp,
+} from "@/lib/github/utils";
 import RepoInspectorDrawer from "./RepoInspectorDrawer";
 
 type RepoFilter = "authored" | "forks" | "archived" | "all";
@@ -80,8 +85,8 @@ export default function RepositorySection({
             return b.size - a.size;
           case "pushed":
             return (
-              new Date(b.pushed_at || b.updated_at).getTime() -
-              new Date(a.pushed_at || a.updated_at).getTime()
+              getValidTimestamp(b.pushed_at || b.updated_at) -
+              getValidTimestamp(a.pushed_at || a.updated_at)
             );
           case "impact":
           default:
@@ -346,7 +351,7 @@ export default function RepositorySection({
         <div className="spec-panel rounded-md overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)] bg-[var(--surface-muted)]/50">
+              <tr className="border-b border-[var(--border)] text-[var(--ink-muted)] bg-[var(--surface-muted)]/60">
                 <th className="py-2.5 px-4 font-medium">Repository</th>
                 <th className="py-2.5 px-3 font-medium">Language</th>
                 <th className="py-2.5 px-3 font-medium text-right">Stars</th>
@@ -395,14 +400,17 @@ export default function RepositorySection({
                     {repo.forks_count.toLocaleString()}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--ink-subtle)] whitespace-nowrap">
-                    {formatSize(repo.size)}
+                    {formatSize(repo.size || 0)}
                   </td>
                   <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--ink-subtle)] whitespace-nowrap">
                     {repo.license?.spdx_id && repo.license.spdx_id !== "NOASSERTION"
                       ? repo.license.spdx_id
                       : "—"}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-mono text-[11px] text-[var(--ink-subtle)] whitespace-nowrap">
+                  <td
+                    suppressHydrationWarning
+                    className="py-2.5 px-3 text-right font-mono text-[11px] text-[var(--ink-subtle)] whitespace-nowrap"
+                  >
                     {repo.pushed_at ? formatRelativeTime(repo.pushed_at) : "—"}
                   </td>
                   <td className="py-2.5 px-4 text-right whitespace-nowrap no-print">

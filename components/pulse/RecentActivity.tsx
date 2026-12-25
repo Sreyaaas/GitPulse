@@ -12,13 +12,17 @@ import {
   Star,
   GitFork,
 } from "lucide-react";
-import { formatRelativeTime } from "@/lib/github/utils";
+import { formatRelativeTime, safeExternalUrl } from "@/lib/github/utils";
 
 type EventFilter = "all" | "push" | "pr" | "issue" | "other";
 
 function classifyEvent(type: string): EventFilter {
   if (type === "PushEvent") return "push";
-  if (type === "PullRequestEvent" || type === "PullRequestReviewEvent" || type === "PullRequestReviewCommentEvent") {
+  if (
+    type === "PullRequestEvent" ||
+    type === "PullRequestReviewEvent" ||
+    type === "PullRequestReviewCommentEvent"
+  ) {
     return "pr";
   }
   if (type === "IssuesEvent" || type === "IssueCommentEvent") return "issue";
@@ -44,9 +48,7 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
   return (
     <section className="spec-panel rounded-md overflow-hidden">
       <div className="px-5 py-3 bg-[var(--surface-muted)]/60 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-[var(--ink)]">
-          Recent events
-        </h2>
+        <h2 className="text-sm font-semibold text-[var(--ink)]">Recent events</h2>
 
         <div className="inline-flex rounded border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[11px] font-mono self-start sm:self-auto no-print">
           {tabs.map((tab) => (
@@ -73,15 +75,24 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
       ) : (
         <div className="divide-y divide-[var(--border)]">
           {shown.map((event) => {
-            const repoUrl = `https://github.com/${event.repo.name}`;
+            const repoName = event.repo?.name || "unknown";
+            const repoUrl = safeExternalUrl(`https://github.com/${repoName}`) || "https://github.com";
             const timeAgo = formatRelativeTime(event.created_at);
 
             if (event.type === "PushEvent") {
-              const count = event.payload?.commits?.length ?? event.payload?.size ?? 1;
+              const commitsLen = event.payload?.commits?.length ?? 0;
+              const payloadSize = event.payload?.size ?? 0;
+              const count = commitsLen > 0 ? commitsLen : payloadSize > 0 ? payloadSize : 1;
               const firstCommit = event.payload?.commits?.[0];
+              const commitSha = typeof firstCommit?.sha === "string" ? firstCommit.sha.slice(0, 7) : null;
+              const commitMsg =
+                typeof firstCommit?.message === "string"
+                  ? firstCommit.message.split("\n")[0]
+                  : null;
+
               return (
                 <div key={event.id} className="px-5 sm:px-6 py-3 flex items-start gap-3 text-xs">
-                  <GitCommit size={14} className="text-[var(--accent)] mt-0.5 shrink-0" />
+                  <GitCommit size={14} className="text-[var(--ink-subtle)] mt-0.5 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="text-[var(--ink)] truncate">
@@ -93,19 +104,24 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
                           rel="noreferrer"
                           className="font-mono font-medium hover:text-[var(--accent)] underline decoration-[var(--border-strong)] underline-offset-2"
                         >
-                          {event.repo.name}
+                          {repoName}
                         </a>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0">
+                      <span
+                        suppressHydrationWarning
+                        className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0"
+                      >
                         {timeAgo}
                       </span>
                     </div>
-                    {firstCommit && (
+                    {(commitSha || commitMsg) && (
                       <div className="flex items-center gap-2 mt-1 font-mono text-[11px] text-[var(--ink-muted)] truncate">
-                        <span className="px-1.5 py-0.2 rounded bg-[var(--surface-muted)] text-[10px] text-[var(--ink-subtle)] shrink-0">
-                          {firstCommit.sha.slice(0, 7)}
-                        </span>
-                        <span className="truncate">{firstCommit.message.split("\n")[0]}</span>
+                        {commitSha && (
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[10px] text-[var(--ink-subtle)] shrink-0">
+                            {commitSha}
+                          </span>
+                        )}
+                        {commitMsg && <span className="truncate">{commitMsg}</span>}
                       </div>
                     )}
                   </div>
@@ -117,7 +133,7 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
               const action = event.payload?.pull_request?.merged
                 ? "merged"
                 : event.payload?.action || "updated";
-              const prUrl = event.payload?.pull_request?.html_url || repoUrl;
+              const prUrl = safeExternalUrl(event.payload?.pull_request?.html_url) || repoUrl;
               const title = event.payload?.pull_request?.title || "Pull request";
               return (
                 <div key={event.id} className="px-5 sm:px-6 py-3 flex items-start gap-3 text-xs">
@@ -137,23 +153,24 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
                           rel="noreferrer"
                           className="font-mono font-medium hover:text-[var(--accent)] underline decoration-[var(--border-strong)] underline-offset-2"
                         >
-                          {event.repo.name}
+                          {repoName}
                         </a>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0">
+                      <span
+                        suppressHydrationWarning
+                        className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0"
+                      >
                         {timeAgo}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                      {title}
-                    </p>
+                    <p className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">{title}</p>
                   </div>
                 </div>
               );
             }
 
             if (event.type === "IssuesEvent" || event.type === "IssueCommentEvent") {
-              const issueUrl = event.payload?.issue?.html_url || repoUrl;
+              const issueUrl = safeExternalUrl(event.payload?.issue?.html_url) || repoUrl;
               const title = event.payload?.issue?.title || "Issue discussion";
               const label =
                 event.type === "IssueCommentEvent"
@@ -176,16 +193,17 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
                           rel="noreferrer"
                           className="font-mono font-medium hover:text-[var(--accent)] underline decoration-[var(--border-strong)] underline-offset-2"
                         >
-                          {event.repo.name}
+                          {repoName}
                         </a>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0">
+                      <span
+                        suppressHydrationWarning
+                        className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0"
+                      >
                         {timeAgo}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                      {title}
-                    </p>
+                    <p className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">{title}</p>
                   </div>
                 </div>
               );
@@ -193,6 +211,7 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
 
             if (event.type === "ReleaseEvent") {
               const tag = event.payload?.release?.tag_name || "release";
+              const releaseUrl = safeExternalUrl(event.payload?.release?.html_url) || repoUrl;
               return (
                 <div key={event.id} className="px-5 sm:px-6 py-3 flex items-start gap-3 text-xs">
                   <Tag size={14} className="text-[var(--positive)] mt-0.5 shrink-0" />
@@ -200,15 +219,18 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
                     <span className="text-[var(--ink)] truncate">
                       Released <code className="font-mono font-semibold">{tag}</code> in{" "}
                       <a
-                        href={event.payload?.release?.html_url || repoUrl}
+                        href={releaseUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="font-mono hover:text-[var(--accent)]"
                       >
-                        {event.repo.name}
+                        {repoName}
                       </a>
                     </span>
-                    <span className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0">
+                    <span
+                      suppressHydrationWarning
+                      className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0"
+                    >
                       {timeAgo}
                     </span>
                   </div>
@@ -246,10 +268,13 @@ export default function RecentActivity({ events }: { events: GitHubEvent[] }) {
                       rel="noreferrer"
                       className="font-mono text-[var(--ink)] hover:text-[var(--accent)]"
                     >
-                      {event.repo.name}
+                      {repoName}
                     </a>
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0">
+                  <span
+                    suppressHydrationWarning
+                    className="font-mono text-[10px] text-[var(--ink-subtle)] shrink-0"
+                  >
                     {timeAgo}
                   </span>
                 </div>

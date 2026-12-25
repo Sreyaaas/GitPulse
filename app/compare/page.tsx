@@ -7,7 +7,7 @@ import CompareForm from "@/components/compare/CompareForm";
 import { getGitHubData } from "@/lib/github/api";
 import { calculateLanguages } from "@/lib/github/language";
 import { generateInsights } from "@/lib/github/parser";
-import { formatCompactNumber } from "@/lib/github/utils";
+import { cleanUsername, formatCompactNumber } from "@/lib/github/utils";
 import { ArrowUpRight, AlertTriangle } from "lucide-react";
 
 interface Props {
@@ -16,10 +16,12 @@ interface Props {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { a, b } = await searchParams;
-  if (a && b) {
+  const handleA = a ? cleanUsername(a) : "";
+  const handleB = b ? cleanUsername(b) : "";
+  if (handleA && handleB) {
     return {
-      title: `@${a} vs @${b} — Compare`,
-      description: `Side-by-side GitHub engineering dossier comparison between @${a} and @${b}.`,
+      title: `@${handleA} vs @${handleB} — Compare`,
+      description: `Side-by-side GitHub engineering dossier comparison between @${handleA} and @${handleB}.`,
     };
   }
   return {
@@ -31,10 +33,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function ComparePage({ searchParams }: Props) {
   const { a = "", b = "" } = await searchParams;
-  const hasBoth = Boolean(a.trim() && b.trim());
+  const cleanA = cleanUsername(a);
+  const cleanB = cleanUsername(b);
+  const hasBoth = Boolean(cleanA && cleanB);
 
   const [resA, resB] = hasBoth
-    ? await Promise.all([getGitHubData(a), getGitHubData(b)])
+    ? await Promise.all([getGitHubData(cleanA), getGitHubData(cleanB)])
     : [null, null];
 
   const validComparison = resA?.ok && resB?.ok;
@@ -55,9 +59,10 @@ export default async function ComparePage({ searchParams }: Props) {
       }
     : null;
 
+  const rightTopicSet = right ? new Set(right.insights.allTopics) : null;
   const sharedTopics =
-    left && right
-      ? left.insights.techStack.filter((t) => right.insights.techStack.includes(t))
+    left && rightTopicSet
+      ? left.insights.allTopics.filter((t) => rightTopicSet.has(t)).slice(0, 20)
       : [];
 
   const sharedLanguages =
@@ -81,23 +86,23 @@ export default async function ComparePage({ searchParams }: Props) {
           </p>
         </div>
 
-        <CompareForm initialA={a} initialB={b} />
+        <CompareForm initialA={cleanA} initialB={cleanB} />
 
         {/* Partial / Error Feedback */}
         {hasBoth && (!resA?.ok || !resB?.ok) && (
           <div className="spec-panel rounded-md p-5 space-y-2 text-sm">
-            <div className="flex items-center gap-2 font-mono text-xs text-[var(--ink-subtle)] uppercase tracking-[0.06em]">
-              <AlertTriangle size={14} />
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
+              <AlertTriangle size={14} className="text-[var(--ink-subtle)]" />
               <span>Could not complete comparison</span>
             </div>
             {resA && !resA.ok && (
               <p className="text-[var(--ink-muted)]">
-                <strong>@{a}:</strong> {resA.message}
+                <strong>@{cleanA}:</strong> {resA.message}
               </p>
             )}
             {resB && !resB.ok && (
               <p className="text-[var(--ink-muted)]">
-                <strong>@{b}:</strong> {resB.message}
+                <strong>@{cleanB}:</strong> {resB.message}
               </p>
             )}
           </div>
@@ -159,8 +164,8 @@ export default async function ComparePage({ searchParams }: Props) {
             {/* 5-Axis Score Duel */}
             <section className="spec-panel rounded-md p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
-                <h2 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-                  5-Axis Index Breakdown
+                <h2 className="text-sm font-semibold text-[var(--ink)]">
+                  5-axis index breakdown
                 </h2>
                 <div className="flex items-center gap-4 font-mono text-[11px] text-[var(--ink-muted)]">
                   <span className="inline-flex items-center gap-1.5">
@@ -173,10 +178,11 @@ export default async function ComparePage({ searchParams }: Props) {
               </div>
 
               <div className="space-y-4">
-                {left.insights.scoreAxes.map((axisA, i) => {
-                  const axisB = right.insights.scoreAxes[i];
-                  const pctA = Math.round((axisA.score / axisA.max) * 100);
-                  const pctB = Math.round((axisB.score / axisB.max) * 100);
+                {left.insights.scoreAxes.map((axisA) => {
+                  const axisB = right.insights.scoreAxes.find((ax) => ax.key === axisA.key);
+                  if (!axisB) return null;
+                  const pctA = axisA.max > 0 ? Math.round((axisA.score / axisA.max) * 100) : 0;
+                  const pctB = axisB.max > 0 ? Math.round((axisB.score / axisB.max) * 100) : 0;
                   return (
                     <div key={axisA.key} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
@@ -216,10 +222,10 @@ export default async function ComparePage({ searchParams }: Props) {
             <section className="spec-panel rounded-md overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]/50 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
-                    <th className="py-3 px-5 font-medium">Metric</th>
-                    <th className="py-3 px-5 font-medium text-right">@{left.user.login}</th>
-                    <th className="py-3 px-5 font-medium text-right">@{right.user.login}</th>
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60 text-[var(--ink-muted)]">
+                    <th className="py-2.5 px-5 font-medium">Metric</th>
+                    <th className="py-2.5 px-5 font-medium font-mono text-right">@{left.user.login}</th>
+                    <th className="py-2.5 px-5 font-medium font-mono text-right">@{right.user.login}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)] font-mono tabular-nums">
@@ -332,7 +338,7 @@ export default async function ComparePage({ searchParams }: Props) {
                 return (
                   <div key={side.user.login} className="spec-panel rounded-md p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+                      <span className="text-xs font-semibold text-[var(--ink)]">
                         @{side.user.login} stack
                       </span>
                       {side.insights.topRepoName && side.insights.topRepoUrl && (
@@ -377,8 +383,8 @@ export default async function ComparePage({ searchParams }: Props) {
 
             {(sharedLanguages.length > 0 || sharedTopics.length > 0) && (
               <section className="spec-panel rounded-md p-5 space-y-3">
-                <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-subtle)]">
-                  Overlap & shared ground
+                <div className="text-xs font-semibold text-[var(--ink)]">
+                  Overlap & shared topics
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs font-mono">
                   {sharedLanguages.map((lang) => (
