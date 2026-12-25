@@ -195,27 +195,33 @@ export default function SkillDNA({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
-            {hygieneRows.map((row) => (
-              <div key={row.label} className="space-y-1">
-                <div className="flex items-baseline justify-between text-xs">
-                  <span className="text-[var(--ink-muted)]">{row.label}</span>
-                  <span className="font-mono text-[11px] tabular-nums text-[var(--ink)]">
-                    {row.pct}%{" "}
-                    <span className="text-[var(--ink-subtle)]">({row.detail})</span>
-                  </span>
+          {insights.hygiene.totalAuthoredCount === 0 ? (
+            <p className="text-xs text-[var(--ink-subtle)]">
+              No original (non-forked) repositories — hygiene metrics apply to authored repos only.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+              {hygieneRows.map((row) => (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex items-baseline justify-between text-xs">
+                    <span className="text-[var(--ink-muted)]">{row.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--ink)]">
+                      {row.pct}%{" "}
+                      <span className="text-[var(--ink-subtle)]">({row.detail})</span>
+                    </span>
+                  </div>
+                  <div className="h-1 w-full bg-[var(--surface-muted)] overflow-hidden">
+                    <div
+                      className={`h-full ${
+                        row.pct >= 65 ? "bg-[var(--positive)]" : "bg-[var(--ink)]"
+                      }`}
+                      style={{ width: `${Math.max(2, row.pct)}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1 w-full bg-[var(--surface-muted)] overflow-hidden">
-                  <div
-                    className={`h-full ${
-                      row.pct >= 65 ? "bg-[var(--positive)]" : "bg-[var(--ink)]"
-                    }`}
-                    style={{ width: `${Math.max(2, row.pct)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {insights.licenseStats.length > 0 && (
             <div className="pt-2 font-mono text-[11px] text-[var(--ink-muted)]">

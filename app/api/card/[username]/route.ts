@@ -72,15 +72,18 @@ export async function GET(
     .join("");
 
   // Properly spaced 2-item legend so names never collide or overflow
-  const langLegend = languages
-    .slice(0, 2)
-    .map((lang, idx) => {
-      const x = 24 + idx * 144;
-      const label = truncate(lang.name, 12);
-      return `<rect x="${x}" y="186" width="7" height="7" rx="1" fill="${lang.color}"/>
+  const langLegend =
+    languages.length > 0
+      ? languages
+          .slice(0, 2)
+          .map((lang, idx) => {
+            const x = 24 + idx * 144;
+            const label = truncate(lang.name, 12);
+            return `<rect x="${x}" y="186" width="7" height="7" rx="1" fill="${lang.color}"/>
       <text x="${x + 12}" y="193" fill="${muted}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">${escapeXml(label)} ${lang.percentage}%</text>`;
-    })
-    .join("");
+          })
+          .join("")
+      : `<text x="24" y="193" fill="${subtle}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">No authored language data</text>`;
 
   const axesSvg = insights.scoreAxes
     .map((axis, idx) => {
@@ -96,7 +99,7 @@ export async function GET(
     .join("");
 
   const footerText = escapeXml(
-    truncate(`${insights.rhythm} · ${insights.hygiene.licenseCoverage}% licensed`, 44)
+    truncate(`${insights.rhythm} · ${insights.hygiene.licenseCoverage}% licensed`, 38)
   );
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" role="img" aria-label="GitPulse brief for ${handle}">

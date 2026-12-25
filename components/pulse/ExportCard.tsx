@@ -16,7 +16,7 @@ function useOrigin(): string {
   return useSyncExternalStore(
     emptySubscribe,
     () => window.location.origin,
-    () => "https://gitpulse.vercel.app"
+    () => ""
   );
 }
 
@@ -34,12 +34,13 @@ export default function ExportCard({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const origin = useOrigin();
 
-  const profileUrl = `${origin}/pulse/${encodeURIComponent(user.login)}`;
+  const profilePath = `/pulse/${encodeURIComponent(user.login)}`;
+  const profileUrl = origin ? `${origin}${profilePath}` : profilePath;
   const cardPath = `/api/card/${encodeURIComponent(user.login)}?theme=${cardTheme}`;
   const badgePath = `/api/badge/${encodeURIComponent(user.login)}?theme=${cardTheme}`;
 
-  const cardMarkdown = `[![GitPulse Dossier](${origin}${cardPath})](${profileUrl})`;
-  const badgeMarkdown = `[![GitPulse Score](${origin}${badgePath})](${profileUrl})`;
+  const cardMarkdown = `[![GitPulse Dossier](${origin ? `${origin}${cardPath}` : cardPath})](${profileUrl})`;
+  const badgeMarkdown = `[![GitPulse Score](${origin ? `${origin}${badgePath}` : badgePath})](${profileUrl})`;
   const markdownBrief = buildMarkdownBrief(user, insights, languages, profileUrl);
   const textBrief = buildPlainTextBrief(user, insights, languages, profileUrl);
   const jsonTelemetry = buildJsonTelemetry(user, insights, languages);
@@ -163,7 +164,7 @@ export default function ExportCard({
               src={cardPath}
               alt={`GitPulse README card for ${user.login}`}
               width={640}
-              height={224}
+              height={220}
               className="max-w-full h-auto"
             />
           </div>
