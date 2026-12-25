@@ -43,38 +43,58 @@ export function getLanguageColor(name: string): string {
   return LANGUAGE_COLORS[name] || "#6b7280";
 }
 
+function largestRemainderPercents(values: number[]): number[] {
+  const total = values.reduce((sum, v) => sum + v, 0);
+  if (total <= 0) return values.map(() => 0);
+
+  const exact = values.map((v) => (v / total) * 100);
+  const floored = exact.map((e) => Math.floor(e));
+  let remainder = 100 - floored.reduce((sum, f) => sum + f, 0);
+
+  const order = exact
+    .map((e, i) => ({ i, frac: e - floored[i] }))
+    .sort((a, b) => b.frac - a.frac);
+
+  for (let k = 0; k < order.length && remainder > 0; k++) {
+    floored[order[k].i] += 1;
+    remainder -= 1;
+  }
+
+  return floored;
+}
+
 export function calculateLanguages(
   repos: GitHubRepo[],
   sortBy: "count" | "size" = "count"
 ): LanguageStat[] {
   const authoredRepos = repos.filter((r) => !r.fork);
-  const targetRepos = authoredRepos.length > 0 ? authoredRepos : repos;
+  if (authoredRepos.length === 0) return [];
 
   const buckets: Record<string, { count: number; bytesKB: number }> = {};
-  let totalCount = 0;
-  let totalBytes = 0;
 
-  for (const repo of targetRepos) {
+  for (const repo of authoredRepos) {
     if (!repo.language) continue;
-    const size = Math.max(1, repo.size || 0);
+    const size = Math.max(0, repo.size || 0);
     if (!buckets[repo.language]) {
       buckets[repo.language] = { count: 0, bytesKB: 0 };
     }
     buckets[repo.language].count += 1;
     buckets[repo.language].bytesKB += size;
-    totalCount += 1;
-    totalBytes += size;
   }
 
-  if (totalCount === 0) return [];
+  const entries = Object.entries(buckets);
+  if (entries.length === 0) return [];
 
-  return Object.entries(buckets)
-    .map(([name, data]) => ({
+  const countPcts = largestRemainderPercents(entries.map(([, d]) => d.count));
+  const sizePcts = largestRemainderPercents(entries.map(([, d]) => d.bytesKB));
+
+  return entries
+    .map(([name, data], i) => ({
       name,
       count: data.count,
-      percentage: Math.max(1, Math.round((data.count / totalCount) * 100)),
+      percentage: countPcts[i] ?? 0,
       bytesKB: data.bytesKB,
-      bytesPercentage: totalBytes > 0 ? Math.max(1, Math.round((data.bytesKB / totalBytes) * 100)) : 0,
+      bytesPercentage: sizePcts[i] ?? 0,
       color: getLanguageColor(name),
     }))
     .sort((a, b) =>

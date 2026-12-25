@@ -9,13 +9,16 @@ import {
   LicenseStat,
 } from "@/types/github";
 
+import { getValidTimestamp } from "./utils";
+
 const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function scoreRepoImpact(repo: GitHubRepo): number {
   const stars = repo.stargazers_count || 0;
   const forks = repo.forks_count || 0;
-  const daysSincePush = repo.pushed_at
-    ? Math.max(0, (Date.now() - new Date(repo.pushed_at).getTime()) / (24 * 60 * 60 * 1000))
+  const pushedTs = getValidTimestamp(repo.pushed_at);
+  const daysSincePush = pushedTs
+    ? Math.max(0, (Date.now() - pushedTs) / (24 * 60 * 60 * 1000))
     : 365;
 
   const recencyBoost =
@@ -69,9 +72,9 @@ function analyzeActivity(events: GitHubEvent[]): ActivityRhythm {
   let maxTs = -Infinity;
 
   for (const event of events) {
-    const dt = new Date(event.created_at);
-    const ts = dt.getTime();
-    if (Number.isFinite(ts)) {
+    const ts = getValidTimestamp(event.created_at);
+    if (ts > 0) {
+      const dt = new Date(ts);
       weekdayCounts[dt.getUTCDay()] += 1;
       hourCounts[dt.getUTCHours()] += 1;
       if (ts < minTs) minTs = ts;
@@ -85,7 +88,9 @@ function analyzeActivity(events: GitHubEvent[]): ActivityRhythm {
     switch (event.type) {
       case "PushEvent": {
         pushEventsCount += 1;
-        const c = event.payload?.commits?.length ?? event.payload?.size ?? 1;
+        const commitsLen = event.payload?.commits?.length ?? 0;
+        const payloadSize = event.payload?.size ?? 0;
+        const c = commitsLen > 0 ? commitsLen : payloadSize > 0 ? payloadSize : 1;
         commitsCount += c;
         entry.commits += c;
         break;
@@ -177,7 +182,6 @@ export function generateInsights(
   const authoredRepos = repos.filter((r) => !r.fork);
   const forkedRepos = repos.filter((r) => r.fork);
   const archivedRepos = repos.filter((r) => r.archived);
-  const primaryPool = authoredRepos.length > 0 ? authoredRepos : repos;
 
   const authenticStars = authoredRepos.reduce(
     (acc, repo) => acc + (repo.stargazers_count || 0),
@@ -190,20 +194,16 @@ export function generateInsights(
   const authoredCount = authoredRepos.length;
   const forkedCount = forkedRepos.length;
 
-  const createdDate = new Date(user.created_at);
-  const joinedYear = createdDate.getUTCFullYear();
-  const tenureYears = Math.max(
-    1,
-    Math.floor((Date.now() - createdDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000))
-  );
+  const createdTs = getValidTimestamp(user.created_at);
+  const joinedYear = createdTs > 0 ? new Date(createdTs).getUTCFullYear() : new Date().getUTCFullYear();
+  const tenureYears =
+    createdTs > 0
+      ? Math.max(1, Math.floor((Date.now() - createdTs) / (365.25 * 24 * 60 * 60 * 1000)))
+      : 1;
 
   let lastActiveDaysAgo: number | null = null;
-  const pushDates = repos
-    .map((r) => (r.pushed_at ? new Date(r.pushed_at).getTime() : 0))
-    .filter((t) => t > 0);
-  const eventDates = events
-    .map((e) => (e.created_at ? new Date(e.created_at).getTime() : 0))
-    .filter((t) => t > 0);
+  const pushDates = repos.map((r) => getValidTimestamp(r.pushed_at)).filter((t) => t > 0);
+  const eventDates = events.map((e) => getValidTimestamp(e.created_at)).filter((t) => t > 0);
 
   const allActivityTimestamps = [...pushDates, ...eventDates];
   if (allActivityTimestamps.length > 0) {
@@ -215,10 +215,10 @@ export function generateInsights(
   }
   const isActiveCoder = lastActiveDaysAgo !== null && lastActiveDaysAgo <= 45;
 
-  const totalKB = primaryPool.reduce((acc, r) => acc + (r.size || 0), 0);
+  const totalKB = authoredRepos.reduce((acc, r) => acc + Math.max(0, r.size || 0), 0);
   const codebaseSizeMB = Math.round((totalKB / 1024) * 10) / 10;
   const avgRepoSizeKB =
-    primaryPool.length > 0 ? Math.round(totalKB / primaryPool.length) : 0;
+    authoredRepos.length > 0 ? Math.round(totalKB / authoredRepos.length) : 0;
 
   const followerRatio =
     user.following > 0
@@ -226,7 +226,7 @@ export function generateInsights(
       : user.followers;
 
   const topAuthored =
-    [...primaryPool].sort((a, b) => {
+    [...authoredRepos].sort((a, b) => {
       if (b.stargazers_count !== a.stargazers_count) {
         return b.stargazers_count - a.stargazers_count;
       }
@@ -238,7 +238,7 @@ export function generateInsights(
   // Primary languages (>=15% of authored repos)
   const langCounts: Record<string, number> = {};
   let totalLangs = 0;
-  for (const r of primaryPool) {
+  for (const r of authoredRepos) {
     if (r.language) {
       langCounts[r.language] = (langCounts[r.language] || 0) + 1;
       totalLangs++;
@@ -250,7 +250,7 @@ export function generateInsights(
     .slice(0, 3)
     .map(([name]) => name);
 
-  // Hygiene metrics on authored repos
+  // Hygiene metrics strictly on authored repos
   const licenseCounts = new Map<string, number>();
   let licensedReposCount = 0;
   let describedReposCount = 0;
@@ -261,7 +261,7 @@ export function generateInsights(
   const now = Date.now();
   const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
 
-  for (const repo of primaryPool) {
+  for (const repo of authoredRepos) {
     if (repo.license?.spdx_id && repo.license.spdx_id !== "NOASSERTION") {
       licensedReposCount++;
       licenseCounts.set(
@@ -278,24 +278,26 @@ export function generateInsights(
     if (repo.archived) {
       authoredArchivedCount++;
     }
-    if (repo.pushed_at && now - new Date(repo.pushed_at).getTime() <= ninetyDaysMs) {
+    const pushedTs = getValidTimestamp(repo.pushed_at);
+    if (pushedTs > 0 && now - pushedTs <= ninetyDaysMs) {
       activeReposCount++;
     }
   }
 
-  const denom = Math.max(1, primaryPool.length);
+  const denom = authoredRepos.length;
   const hygiene: HygieneMetrics = {
-    descriptionCoverage: Math.round((describedReposCount / denom) * 100),
-    licenseCoverage: Math.round((licensedReposCount / denom) * 100),
-    topicsCoverage: Math.round((taggedReposCount / denom) * 100),
-    activeMaintenanceRatio: Math.round((activeReposCount / denom) * 100),
-    nonArchivedRatio: Math.round(((primaryPool.length - authoredArchivedCount) / denom) * 100),
+    descriptionCoverage: denom > 0 ? Math.round((describedReposCount / denom) * 100) : 0,
+    licenseCoverage: denom > 0 ? Math.round((licensedReposCount / denom) * 100) : 0,
+    topicsCoverage: denom > 0 ? Math.round((taggedReposCount / denom) * 100) : 0,
+    activeMaintenanceRatio: denom > 0 ? Math.round((activeReposCount / denom) * 100) : 0,
+    nonArchivedRatio:
+      denom > 0 ? Math.round(((denom - authoredArchivedCount) / denom) * 100) : 0,
     licensedReposCount,
     describedReposCount,
     taggedReposCount,
     activeReposCount,
     archivedReposCount: authoredArchivedCount,
-    totalAuthoredCount: primaryPool.length,
+    totalAuthoredCount: denom,
   };
 
   const licenseStats: LicenseStat[] = Array.from(licenseCounts.entries())
@@ -315,7 +317,7 @@ export function generateInsights(
     hardware: { score: 0, signals: new Set() },
   };
 
-  for (const repo of primaryPool) {
+  for (const repo of authoredRepos) {
     const lang = (repo.language || "").toLowerCase();
     const text = `${repo.name} ${repo.description || ""}`.toLowerCase();
 
@@ -381,11 +383,12 @@ export function generateInsights(
     }
   }
 
-  const techStack = Array.from(stackCounts.entries())
+  const allTopics = Array.from(stackCounts.entries())
     .filter(([t]) => t.length > 1 && !["repo", "test", "demo", "project", "app"].includes(t))
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 14)
     .map(([t]) => t);
+
+  const techStack = allTopics.slice(0, 14);
 
   // Archetype determination with transparent signals
   let archetype = "Full-Stack Builder";
@@ -580,6 +583,7 @@ export function generateInsights(
     archetypeSignals,
     rhythm,
     techStack,
+    allTopics,
     achievements,
     authenticStars,
     totalForksReceived,

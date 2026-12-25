@@ -27,7 +27,7 @@ export function parseGitHubInput(raw: string): ParsedInput {
   const trimmed = raw.trim();
   if (!trimmed) return { type: "invalid" };
 
-  // Support "torvalds vs antfu" or "torvalds, antfu"
+  // Support "torvalds vs antfu", "torvalds vs. antfu", or "torvalds versus antfu"
   const compareMatch = trimmed.match(/^(.+?)\s+(?:vs\.?|versus)\s+(.+)$/i);
   if (compareMatch) {
     const a = cleanUsername(compareMatch[1]);
@@ -46,9 +46,25 @@ export function parseGitHubInput(raw: string): ParsedInput {
   return { type: "user", username: username.toLowerCase() };
 }
 
+export function safeDecodeURIComponent(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+export function getValidTimestamp(dateInput: string | null | undefined): number {
+  if (!dateInput) return 0;
+  const ts = new Date(dateInput).getTime();
+  return Number.isFinite(ts) ? ts : 0;
+}
+
 export function formatRelativeTime(dateInput: string | Date): string {
   const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  const ts = date.getTime();
+  if (!Number.isFinite(ts)) return "—";
+  const seconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
 
   if (seconds < 60) return "just now";
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
