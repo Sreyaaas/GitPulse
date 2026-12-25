@@ -183,6 +183,7 @@ export interface DeveloperInsights {
   archetypeSignals: string[];
   rhythm: string;
   techStack: string[];
+  allTopics: string[];
   achievements: string[];
   authenticStars: number;
   totalForksReceived: number;
@@ -231,3 +232,12 @@ export interface RepoDetails {
   readmeExcerpt: string | null;
   readmeTruncated: boolean;
 }
+
+export type RepoDetailsResult =
+  | { ok: true; data: RepoDetails }
+  | {
+      ok: false;
+      reason: "not_found" | "rate_limited" | "invalid" | "network_error";
+      message: string;
+      resetAt?: number;
+    };

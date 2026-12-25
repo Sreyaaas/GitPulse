@@ -63,7 +63,15 @@ function RepoInspectorDrawerInner({
       `/api/repo/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`
     )
       .then(async (res) => {
-        if (!res.ok) throw new Error("Unable to load repository details.");
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: string;
+            reason?: string;
+          } | null;
+          throw new Error(
+            payload?.error || `Unable to load repository details (HTTP ${res.status}).`
+          );
+        }
         return (await res.json()) as RepoDetails;
       })
       .then((json) => {
@@ -125,7 +133,7 @@ function RepoInspectorDrawerInner({
               href={target.htmlUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[var(--border)] text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)]"
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded border border-[var(--border)] text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)]"
             >
               <span>GitHub</span>
               <ExternalLink size={12} />
@@ -133,7 +141,7 @@ function RepoInspectorDrawerInner({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close inspector"
             >
               <X size={15} />
@@ -151,9 +159,9 @@ function RepoInspectorDrawerInner({
           )}
 
           {error && (
-            <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--ink-muted)] flex items-start gap-2">
-              <AlertCircle size={15} className="text-[var(--accent)] shrink-0 mt-0.5" />
-              <span>{error} GitHub API rate limits may apply when browsing anonymously.</span>
+            <div className="p-4 rounded border border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--ink-muted)] flex items-start gap-2">
+              <AlertCircle size={15} className="text-[var(--ink-subtle)] shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 
@@ -168,7 +176,7 @@ function RepoInspectorDrawerInner({
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-mono text-[var(--ink-muted)]">
                   <span className="inline-flex items-center gap-1 tabular-nums">
-                    <Star size={12} className="text-[var(--accent)]" />
+                    <Star size={12} className="text-[var(--ink-subtle)]" />
                     {data.stars.toLocaleString()}
                   </span>
                   <span className="inline-flex items-center gap-1 tabular-nums">
@@ -188,7 +196,9 @@ function RepoInspectorDrawerInner({
                       {data.license}
                     </span>
                   )}
-                  <span>Updated {formatRelativeTime(data.pushedAt)}</span>
+                  <span suppressHydrationWarning>
+                    Updated {formatRelativeTime(data.pushedAt)}
+                  </span>
                 </div>
 
                 {homepageUrl && (
@@ -204,7 +214,7 @@ function RepoInspectorDrawerInner({
                 )}
 
                 {/* Clone command */}
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] font-mono text-xs">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-[var(--border)] bg-[var(--surface-muted)] font-mono text-xs">
                   <span className="truncate text-[var(--ink)]">
                     git clone {cloneUrl}
                   </span>
@@ -231,7 +241,7 @@ function RepoInspectorDrawerInner({
               {/* Exact language byte breakdown */}
               {data.languages.length > 0 && (
                 <div className="space-y-2.5 pt-4 border-t border-[var(--border)]">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+                  <div className="text-xs font-medium text-[var(--ink)]">
                     Code composition (bytes)
                   </div>
                   <div className="h-2 w-full rounded-[2px] overflow-hidden flex bg-[var(--surface-muted)]">
@@ -277,7 +287,7 @@ function RepoInspectorDrawerInner({
               {/* README excerpt */}
               <div className="space-y-2.5 pt-4 border-t border-[var(--border)]">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
+                  <span className="text-xs font-medium text-[var(--ink)]">
                     README preview (raw Markdown)
                   </span>
                   {data.readmeTruncated && (
@@ -287,7 +297,7 @@ function RepoInspectorDrawerInner({
                   )}
                 </div>
                 {data.readmeExcerpt ? (
-                  <pre className="p-4 rounded-md border border-[var(--border)] bg-[var(--bg)] font-mono text-[11.5px] leading-relaxed text-[var(--ink-muted)] whitespace-pre-wrap break-words overflow-x-auto max-h-[420px]">
+                  <pre className="p-4 rounded border border-[var(--border)] bg-[var(--bg)] font-mono text-[11.5px] leading-relaxed text-[var(--ink-muted)] whitespace-pre-wrap break-words overflow-x-auto max-h-[420px]">
                     {data.readmeExcerpt}
                   </pre>
                 ) : (

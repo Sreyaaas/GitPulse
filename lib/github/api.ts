@@ -4,6 +4,7 @@ import {
   GitHubEvent,
   GitHubDataResult,
   RepoDetails,
+  RepoDetailsResult,
 } from "@/types/github";
 import { getLanguageColor } from "./language";
 import { cleanUsername, isValidGitHubUsername } from "./utils";
@@ -25,12 +26,14 @@ const MAX_CACHE_ENTRIES = 120;
 const globalCache = globalThis as unknown as {
   __gitpulseProfileCache?: Map<string, CacheEntry<GitHubDataResult>>;
   __gitpulseProfileInFlight?: Map<string, Promise<GitHubDataResult>>;
-  __gitpulseRepoCache?: Map<string, CacheEntry<RepoDetails | null>>;
+  __gitpulseRepoCache?: Map<string, CacheEntry<RepoDetailsResult>>;
+  __gitpulseRepoInFlight?: Map<string, Promise<RepoDetailsResult>>;
 };
 
 const profileCache = (globalCache.__gitpulseProfileCache ??= new Map());
 const profileInFlight = (globalCache.__gitpulseProfileInFlight ??= new Map());
 const repoCache = (globalCache.__gitpulseRepoCache ??= new Map());
+const repoInFlight = (globalCache.__gitpulseRepoInFlight ??= new Map());
 
 function setBounded<T>(map: Map<string, CacheEntry<T>>, key: string, value: T, ttlMs: number) {
   if (map.size >= MAX_CACHE_ENTRIES) {
@@ -54,6 +57,16 @@ function buildHeaders(): HeadersInit {
 }
 
 function parseResetHeader(res: Response): number | undefined {
+  const retryAfter = res.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Date.now() + seconds * 1000;
+    }
+    const asDate = Date.parse(retryAfter);
+    if (Number.isFinite(asDate)) return asDate;
+  }
+
   const raw = res.headers.get("x-ratelimit-reset");
   if (!raw) return undefined;
   const epochSeconds = Number(raw);
@@ -62,8 +75,9 @@ function parseResetHeader(res: Response): number | undefined {
 
 function isRateLimited(res: Response): boolean {
   if (res.status === 429) return true;
-  if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
-    return true;
+  if (res.status === 403) {
+    if (res.headers.get("x-ratelimit-remaining") === "0") return true;
+    if (res.headers.has("retry-after")) return true;
   }
   return false;
 }
@@ -78,6 +92,26 @@ function mergeRepos(primary: GitHubRepo[], secondary: GitHubRepo[]): GitHubRepo[
     }
   }
   return merged;
+}
+
+function computeRoundedPercentages(values: number[]): number[] {
+  const total = values.reduce((sum, v) => sum + v, 0);
+  if (total <= 0) return values.map(() => 0);
+
+  const exact = values.map((v) => (v / total) * 100);
+  const floored = exact.map((e) => Math.floor(e));
+  let remainder = 100 - floored.reduce((sum, f) => sum + f, 0);
+
+  const indices = exact
+    .map((e, i) => ({ i, frac: e - floored[i] }))
+    .sort((a, b) => b.frac - a.frac);
+
+  for (let k = 0; k < indices.length && remainder > 0; k++) {
+    floored[indices[k].i] += 1;
+    remainder -= 1;
+  }
+
+  return floored;
 }
 
 async function fetchGitHubProfileUncached(username: string): Promise<GitHubDataResult> {
@@ -100,12 +134,13 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubDataR
       }),
     ]);
 
-    if (isRateLimited(userRes)) {
+    const rateLimitedRes = [userRes, reposRes, eventsRes].find(isRateLimited);
+    if (rateLimitedRes) {
       return {
         ok: false,
         reason: "rate_limited",
         message: "GitHub API rate limit reached for this server IP.",
-        resetAt: parseResetHeader(userRes),
+        resetAt: parseResetHeader(rateLimitedRes),
       };
     }
 
@@ -125,14 +160,24 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubDataR
       };
     }
 
+    // Do not cache an empty repo list as a healthy 10-minute profile when /repos failed.
+    if (!reposRes.ok) {
+      return {
+        ok: false,
+        reason: "network_error",
+        message: `Failed to fetch repositories for @${username} (HTTP ${reposRes.status}).`,
+      };
+    }
+
     const user: GitHubUser = await userRes.json();
-    const firstPageRepos: GitHubRepo[] = reposRes.ok ? await reposRes.json() : [];
+    const firstPageRepos: GitHubRepo[] = await reposRes.json();
+    const eventsPartialFailure = !eventsRes.ok && eventsRes.status !== 404;
     const eventsRaw = eventsRes.ok ? await eventsRes.json() : [];
     const events: GitHubEvent[] = Array.isArray(eventsRaw) ? eventsRaw : [];
 
     let repos = Array.isArray(firstPageRepos) ? firstPageRepos : [];
 
-    if (user.public_repos > 100 && !isRateLimited(reposRes)) {
+    if (user.public_repos > 100) {
       try {
         const page2Res = await fetch(
           `${GITHUB_API_URL}/users/${encoded}/repos?sort=pushed&per_page=100&page=2`,
@@ -152,7 +197,7 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubDataR
       }
     }
 
-    return {
+    const result: GitHubDataResult = {
       ok: true,
       data: {
         user,
@@ -162,6 +207,13 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubDataR
         fetchedAt: new Date().toISOString(),
       },
     };
+
+    // Short TTL if events fetch transiently failed so next request retries events.
+    if (eventsPartialFailure) {
+      return Object.assign(result, { __shortTtl: true });
+    }
+
+    return result;
   } catch (error) {
     console.error("Network or GitHub API failure:", error);
     return {
@@ -194,13 +246,14 @@ export async function getGitHubData(rawUsername: string): Promise<GitHubDataResu
   }
 
   const promise = fetchGitHubProfileUncached(username)
-    .then((result) => {
-      setBounded(
-        profileCache,
-        key,
-        result,
-        result.ok ? CACHE_TTL_MS : ERROR_TTL_MS
-      );
+    .then((rawResult) => {
+      const hasShortTtl = "__shortTtl" in rawResult;
+      const result: GitHubDataResult = rawResult;
+      const ttl = result.ok && !hasShortTtl ? CACHE_TTL_MS : ERROR_TTL_MS;
+      if (hasShortTtl) {
+        delete (rawResult as { __shortTtl?: boolean }).__shortTtl;
+      }
+      setBounded(profileCache, key, result, ttl);
       return result;
     })
     .finally(() => {
@@ -211,22 +264,10 @@ export async function getGitHubData(rawUsername: string): Promise<GitHubDataResu
   return promise;
 }
 
-export async function getRepoReadmeAndDetails(
-  owner: string,
-  repo: string
-): Promise<RepoDetails | null> {
-  const cleanOwner = cleanUsername(owner);
-  const cleanRepo = repo.trim().replace(/[^a-zA-Z0-9._-]/g, "");
-  if (!isValidGitHubUsername(cleanOwner) || !cleanRepo) {
-    return null;
-  }
-
-  const cacheKey = `${cleanOwner.toLowerCase()}/${cleanRepo.toLowerCase()}`;
-  const cached = repoCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.value;
-  }
-
+async function fetchRepoDetailsUncached(
+  cleanOwner: string,
+  cleanRepo: string
+): Promise<{ result: RepoDetailsResult; ttl: number }> {
   const headers = buildHeaders();
   const baseUrl = `${GITHUB_API_URL}/repos/${encodeURIComponent(cleanOwner)}/${encodeURIComponent(cleanRepo)}`;
 
@@ -240,24 +281,57 @@ export async function getRepoReadmeAndDetails(
       }),
     ]);
 
-    if (!repoRes.ok) {
-      setBounded(repoCache, cacheKey, null, ERROR_TTL_MS);
-      return null;
+    const rateLimitedRes = [repoRes, langsRes, readmeRes].find(isRateLimited);
+    if (rateLimitedRes) {
+      return {
+        result: {
+          ok: false,
+          reason: "rate_limited",
+          message: "GitHub API rate limit reached for this server IP.",
+          resetAt: parseResetHeader(rateLimitedRes),
+        },
+        ttl: ERROR_TTL_MS,
+      };
     }
+
+    if (repoRes.status === 404) {
+      return {
+        result: {
+          ok: false,
+          reason: "not_found",
+          message: `Repository ${cleanOwner}/${cleanRepo} was not found or is private.`,
+        },
+        ttl: ERROR_TTL_MS,
+      };
+    }
+
+    if (!repoRes.ok) {
+      return {
+        result: {
+          ok: false,
+          reason: "network_error",
+          message: `GitHub API responded with status ${repoRes.status}.`,
+        },
+        ttl: ERROR_TTL_MS,
+      };
+    }
+
     const repoData: GitHubRepo = await repoRes.json();
 
     let languages: RepoDetails["languages"] = [];
     if (langsRes.ok) {
       const langMap: Record<string, number> = await langsRes.json();
-      const totalBytes = Object.values(langMap).reduce((sum, n) => sum + n, 0);
-      languages = Object.entries(langMap)
-        .map(([name, bytes]) => ({
+      const sorted = Object.entries(langMap)
+        .filter(([, bytes]) => Number.isFinite(bytes) && bytes > 0)
+        .sort((a, b) => b[1] - a[1]);
+      const percentages = computeRoundedPercentages(sorted.map(([, bytes]) => bytes));
+      languages = sorted
+        .map(([name, bytes], i) => ({
           name,
           bytes,
-          percentage: totalBytes > 0 ? Math.max(1, Math.round((bytes / totalBytes) * 100)) : 0,
+          percentage: percentages[i] ?? 0,
           color: getLanguageColor(name),
         }))
-        .sort((a, b) => b.bytes - a.bytes)
         .slice(0, 6);
     }
 
@@ -300,10 +374,58 @@ export async function getRepoReadmeAndDetails(
       readmeTruncated,
     };
 
-    setBounded(repoCache, cacheKey, details, CACHE_TTL_MS);
-    return details;
+    const partialFailure = !langsRes.ok || (!readmeRes.ok && readmeRes.status !== 404);
+    return {
+      result: { ok: true, data: details },
+      ttl: partialFailure ? ERROR_TTL_MS : CACHE_TTL_MS,
+    };
   } catch (error) {
     console.error("Failed to fetch repo details:", error);
-    return null;
+    return {
+      result: {
+        ok: false,
+        reason: "network_error",
+        message: "Could not reach GitHub for repository details.",
+      },
+      ttl: ERROR_TTL_MS,
+    };
   }
+}
+
+export async function getRepoReadmeAndDetails(
+  owner: string,
+  repo: string
+): Promise<RepoDetailsResult> {
+  const cleanOwner = cleanUsername(owner);
+  const cleanRepo = repo.trim().replace(/[^a-zA-Z0-9._-]/g, "");
+  if (!isValidGitHubUsername(cleanOwner) || !cleanRepo) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "Invalid repository owner or name.",
+    };
+  }
+
+  const cacheKey = `${cleanOwner.toLowerCase()}/${cleanRepo.toLowerCase()}`;
+  const cached = repoCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const existing = repoInFlight.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = fetchRepoDetailsUncached(cleanOwner, cleanRepo)
+    .then(({ result, ttl }) => {
+      setBounded(repoCache, cacheKey, result, ttl);
+      return result;
+    })
+    .finally(() => {
+      repoInFlight.delete(cacheKey);
+    });
+
+  repoInFlight.set(cacheKey, promise);
+  return promise;
 }
